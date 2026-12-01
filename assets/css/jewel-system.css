@@ -1,0 +1,191 @@
+/* TORAMI's shared crystal palette. Country artwork and map-state colours are owned by their components. */
+:root {
+  --header:#086b87;
+  --primary:#159fb8;
+  --tiffany:#73d4e5;
+  --ice:#c6eff6;
+  --pearl:#f3fbff;
+  --gold:#c9a76c;
+  --lavender:#c4b7f5;
+  --text:#103f59;
+  --glow:#d4f9ff;
+  --ink:var(--text);
+  --sea:#127c92;
+  --muted:#416775;
+  --line:#d1b783;
+  --surface:linear-gradient(132deg,#fcfffff7 0%,#edfafff0 35%,#d7f1f5ef 73%,#f5f7fff2 100%);
+  --jewel-glass:linear-gradient(142deg,#efffff 0%,#d6edf1 31%,#f8fbff 54%,#d5edf2 82%,#ecedff 100%);
+  --jewel-primary:linear-gradient(165deg,#8cdfe6 0%,#2ca3b2 16%,#087c8d 45%,#086a80 63%,#279bad 88%,#8edee2 100%);
+  --jewel-edge:linear-gradient(112deg,#ac8d52,#f9edcd 20%,#b9dcf2 36%,#dfd9f7 56%,#f6e6b6 78%,#c79b61);
+  --jewel-shadow:inset 0 1px 1px #fff,inset 0 0 0 2px #ffffff95,0 5px 15px #164f6a15;
+  --shadow:var(--jewel-shadow);
+}
+@media screen {
+  html {background:#bde5ed}
+  body {color:var(--text)}
+  body::before {
+    background:
+      linear-gradient(116deg,#bae8ff22 4%,#f6ffff20 24%,transparent 40%,#d0edfb24 71%,#e2defa35),
+      url('../img/jewel-atmosphere.png') center top/cover no-repeat;
+  }
+  body .site-header {
+    position:relative;isolation:isolate;z-index:32;
+    background:radial-gradient(ellipse at 90% -60%,#20a7b688,transparent 54%),
+      linear-gradient(110deg,#075368 0%,#096978 32%,#075f78 66%,#05475e 100%);
+    color:#f8feff;
+    border-bottom:1px solid #e0cf9b;
+    box-shadow:inset 0 -2px 0 #9fe3ef62,0 3px 12px #103d542a;
+  }
+  .site-header .header-inner {gap:clamp(7px,1.1vw,19px);max-width:1500px}
+  .site-header .brand {color:#fff;letter-spacing:.11em;text-shadow:0 1px 2px #033c51}
+  .site-header .brand svg {color:#f4e9c9}
+  .site-header .site-nav {gap:clamp(2px,.35vw,8px)}
+  .site-header .site-nav a {padding:8px clamp(7px,1.1vw,20px);color:white;text-shadow:0 1px 2px #003b4f77}
+  .site-header .site-nav a>span {letter-spacing:.045em}
+  .site-header .site-nav a>small {color:#ebfbff;line-height:1.3}
+  .site-header .site-nav a:is(:hover,[aria-current=page]) {
+    background:linear-gradient(150deg,#b8f5fa28,#1a839d66);
+    border-color:#bcdfdf60;color:white;
+  }
+  .site-header .site-nav .boutique-nav,.site-header .boutique-nav {
+    border:1px solid #efdabc;
+    background:linear-gradient(154deg,#c9edff 0%,#609bc4 17%,#66568f 38%,#445d91 64%,#867fb8 83%,#bad9ef);
+    box-shadow:inset 0 1px 2px #fcf6ffea,inset 0 -1px 3px #e7d9ffb3,0 0 8px #b5e8fa6e;
+    border-radius:28px;
+    color:#fff;
+    text-shadow:0 1px 2px #263d65;
+  }
+  .site-header .boutique-nav:is(:hover,[aria-current=page]) {
+    background:linear-gradient(147deg,#c1dfea,#62899a 22%,#494781 51%,#737aa8 77%,#add8de);
+    border-color:#fff4d6;
+  }
+  .site-header :is(.menu-toggle,.nav-back,.nav-search,.nav-account) {
+    align-items:center;justify-content:center;color:#f6ffff;
+    border:1px solid #bce3eb86;border-radius:50%;background:#e1faff0e;
+    box-shadow:inset 0 1px 1px #e6fbff44;flex-shrink:0;text-decoration:none;
+  }
+  .site-header :is(.nav-search,.nav-account) {display:inline-flex;width:38px;min-height:38px;padding:6px;line-height:1}
+  .site-header :is(.nav-search,.nav-account) svg {width:17px;height:17px}
+  .site-header .currency-choice {display:inline-flex;align-items:center;color:white;font:600 11px var(--sans);letter-spacing:.04em}
+  .site-header select.currency-choice,.site-header .currency-choice select {
+    border:1px solid #bce3eb88;border-radius:24px;
+    background:#07586b;color:white;
+    padding:7px 5px;min-height:34px;cursor:pointer;font:600 11px var(--sans);
+  }
+  .site-header .currency-choice option {background:#f2fbff;color:#103f59}
+  .site-header .language-toggle {color:white;background:transparent;border-color:#c6e9ec88;text-shadow:0 1px 2px #004354;letter-spacing:.12em!important}
+  .site-header :is(a,button,select):focus-visible {
+    outline:2px solid #ffe3aa;outline-offset:2px;
+  }
+  .site-header .menu-toggle span {background:#f9ffff}
+  .page-intro h1 {
+    color:#f4fcff;
+    text-shadow:0 1px 0 #fbffff,0 2px 2px #528d9c,0 3px 10px #2e7b8d80;
+  }
+  .page-intro .ja-title,.map-heading h2,.map-heading p,.guide-heading h2,.section-heading h2,.passport-summary b {color:var(--text)}
+  .eyebrow,.section-heading .eyebrow,.page-intro>.eyebrow {color:#36616e}
+  :is(.directory-filters,.feature-form,.guide-paper,.guide-cover,.crystal-panel,.travel-dialog,
+      .question-panel,.feature-panel,.gacha-controls,.passport-ledger,.planner-form,.backup-bar,
+      .saved-group.glass,.saved-empty,.planner-wishes,.travel-stamps,.album-filters,.info-panel,.insight-card) {
+    background:var(--surface);
+    border:1px solid #c9b382;box-shadow:var(--jewel-shadow);
+    color:var(--text);
+  }
+  :is(.destination-card,.saved-tile,.album-print,.home-album,.discover-grid .mood-card,.diary-card,
+      .visit-stamp,.rank-page .podium-card,.rank-page .rank-postcard,.rank-page .ranking-categories button) {
+    border-color:#d1b784;box-shadow:inset 0 0 0 1px #fff,0 0 0 1px #ffffffe0,0 5px 16px #0b557525;
+  }
+  :is(.destination-card,.saved-tile,.album-print,.diary-card,.visit-stamp) {
+    background:var(--surface);
+  }
+  .destination-card .card-copy,.album-print .album-caption {color:var(--text)}
+  .home-paths > a {
+    background:var(--surface);border:1px solid #cbb282;
+    box-shadow:var(--jewel-shadow);color:var(--text);
+  }
+  :is(.glass-ribbon,.feature-tabs.glass,.live-atlas .map-switcher,.rank-page .rank-tools,.collection-search) {
+    background:var(--jewel-glass);border:1px solid #c3ad7e;box-shadow:var(--jewel-shadow);
+  }
+  :is(.button:not(.soft),.collection-search button,.machine-spin,.site-footer .instagram-pill) {
+    color:#fff;background:var(--jewel-primary) padding-box,var(--jewel-edge) border-box;
+    border:1px solid transparent;
+    text-shadow:0 1px 2px #064b5a;
+    box-shadow:inset 0 1px 2px #ffffffca,inset 0 -2px 2px #d1fcff8c,0 3px 8px #0957692c;
+  }
+  :is(.button.soft,.jewel-action,.gem-zoom-buttons,.map-picker-label select,.map-actions select,.diary-filter-button) {
+    color:var(--text);background:var(--jewel-glass) padding-box,var(--jewel-edge) border-box;
+    border:1px solid transparent;box-shadow:var(--jewel-shadow);
+  }
+  :is(.feature-tabs a[aria-current=page],.glass-ribbon button[aria-selected=true],.glass-ribbon button[aria-pressed=true],
+      .live-atlas .map-switcher button[aria-pressed=true]) {
+    background:var(--jewel-primary);border-color:#e9dfc8;color:white;text-shadow:0 1px 2px #064b5a;
+    box-shadow:inset 0 1px 2px #fff9,inset 0 -1px 1px #ddffffaa;
+  }
+  .glass-ribbon.map-modes [data-only-layer=visited][aria-pressed=true] {background:linear-gradient(150deg,#b99ada,#815ba7 50%,#8b64bb 76%,#c6a9e5);color:white}
+  .glass-ribbon.map-modes [data-only-layer=wanted][aria-pressed=true] {background:linear-gradient(150deg,#88d7ed,#217fa8 55%,#2286ac 76%,#72c5e2);color:white}
+  :is(.map-utility,.map-actions) button:disabled,.button:disabled {opacity:.47;cursor:default}
+  .guide-paper .climate-table,.guide-paper .personal-scores>div,.guide-facts li {border-color:#c0dce1}
+  .guide-paper .note-copy,.feature-panel p,.intro-copy,.storage-note {color:#304f61}
+  .site-footer {border-top-color:#d7bf8d;color:var(--text)}
+  .site-footer .footer-brand {color:#144f65;text-shadow:0 1px 1px #fff}
+  :is(main,.site-footer) :is(a,button,summary,input,select,textarea):focus-visible {outline:2px solid #0a718b;outline-offset:3px}
+}
+@media screen and (min-width:1121px) {
+  .site-header .site-nav {margin-inline-start:auto}
+  .site-header .site-nav a {font-size:clamp(16px,1.3vw,20px)}
+  .site-header .header-inner {min-height:66px;padding-block:9px}
+}
+@media screen and (max-width:1120px) {
+  .site-header .header-inner {position:relative;min-height:56px;padding:7px clamp(8px,2vw,26px);gap:clamp(4px,1vw,10px)}
+  .site-header .brand {flex:1 1 auto;min-width:0}
+  .site-header .menu-toggle {display:inline-grid;align-content:center;gap:3px;order:8;width:38px;height:38px;min-height:38px;margin:0!important;padding:8px}
+  .site-header .menu-toggle span {display:block;width:17px;height:1px;margin:0}
+  .site-header .site-nav {display:none;position:absolute;top:100%;left:8px;right:8px;margin:0;padding:10px;z-index:1;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;
+    background:linear-gradient(155deg,#0b6175,#0b7180 62%,#124c67);border:1px solid #d1bb85;border-radius:0 0 18px 18px;box-shadow:0 9px 21px #164a5e40;color:white}
+  .site-header .site-nav.open {display:grid}
+  .site-header .site-nav a {display:grid;align-content:center;justify-items:center;min-height:44px;min-width:0;padding:5px 8px;font-size:17px;text-align:center}
+  .site-header .site-nav a small {font-size:10px}
+  .site-header .site-nav .boutique-nav {justify-self:stretch}
+  .site-header .header-inner>.nav-search {order:2}
+  .site-header .language-toggle {order:4;margin-inline:0}
+  .site-header .header-inner>.currency-choice {order:5}
+  .site-header .header-inner>.nav-account {order:6}
+}
+@media screen and (max-width:850px),screen and (hover:none) and (pointer:coarse) {
+  /* One overscanned, viewport-anchored image covers both Safari toolbar states. */
+  html {background:#bde5ed!important}
+  #app>.mobile-backdrop,body[data-page=home] #app>.mobile-backdrop {
+    position:fixed;top:calc(-72px - env(safe-area-inset-top,0px));bottom:auto;
+    left:0;width:100%;max-width:none;height:calc(100vh + 144px);
+    height:calc(100lvh + 144px + env(safe-area-inset-top,0px) + env(safe-area-inset-bottom,0px));
+    object-fit:cover;object-position:50% 48%;pointer-events:none;
+  }
+  body .site-header {padding-top:env(safe-area-inset-top,0px)}
+}
+@media screen and (max-width:420px) {
+  .site-header .brand {gap:4px}
+  .site-header .brand span {font-size:clamp(11px,3.45vw,14px);letter-spacing:.07em}
+  .site-header .brand svg {width:15px;min-width:15px}
+  .site-header .header-inner {gap:3px;padding-inline:6px}
+  .site-header :is(.nav-search,.nav-account,.nav-back) {width:30px;height:34px;min-height:34px;padding:4px}
+  .site-header .header-inner .nav-back {flex:0 0 28px;margin:0}
+  .site-header .header-inner .menu-toggle {width:33px;min-width:33px;flex:0 0 33px}
+  .site-header .language-toggle {min-width:28px;max-width:38px;padding-inline:1px}
+  .site-header select.currency-choice,.site-header .currency-choice select {font-size:10px;padding-inline:2px;max-width:52px}
+}
+@media (prefers-reduced-motion:reduce) {
+  .site-header :is(a,button),.glass-ribbon button,.button,.jewel-action {transition:none}
+}
+@media screen and (min-width:851px) {
+ body::before {background:linear-gradient(110deg,#e6fcff30,#ddf9fc10),url('../torami-crystal/common/background-desktop.webp') center top/cover no-repeat!important}
+}
+@media screen {
+ body .site-header {background:linear-gradient(90deg,#01465bd9,#045668c9),url('../torami-crystal/common/header-glass.webp') center/cover no-repeat!important}
+ .site-nav [data-bt-login],.money-selector select {color:#fff;background:#07576a;border:1px solid #c4d8cf;border-radius:1.2rem;min-height:44px}
+}
+@media screen and (max-width:850px) {
+ body::before,body::after {background-image:none!important}
+ #app .glass,#app .site-header,#app .glass-ribbon,#app .map-switcher,#app .atlas-caption,#app .home-album span {-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+ .soap-bubble,.image-glint,.photo-bubble,.gem-light {animation:none!important}
+ .home-sections>section {content-visibility:auto;contain-intrinsic-size:auto 400px}
+}

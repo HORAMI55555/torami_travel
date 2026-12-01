@@ -18,8 +18,11 @@ window.TORAMI_ATLAS = function({all,by,t,esc,photo,href,validURL,compactCount,vi
     },
     budget:{
       title:t('1人・1日あたりの現地旅費','Local travel cost per person, per day'),
-      note:t('旅行者の支出をもとにした目安。比較用の固定換算は1米ドル＝150円、1ユーロ＝165円。航空券や旅の総額は含みません。','Travel-spending estimates, using fixed comparison rates of ¥150 per US dollar and ¥165 per euro. Figures exclude travel to the destination.'),
-      labels:[t('¥5,000未満','Under ¥5,000'),'¥5,000–9,999','¥10,000–19,999','¥20,000–29,999','¥30,000'+t('以上','+')]
+      note:t('旅行者の支出額から見た現地旅費。現地までの交通費は含みません。','Typical local spending per traveller, excluding travel to the destination.')+' · '+window.TORAMI_MONEY.note(),
+      get labels(){
+        const [a,b,c,d]=[5000,10000,20000,30000].map(v=>window.TORAMI_MONEY.format(v,'JPY'));
+        return ['< '+a,a+' – < '+b,b+' – < '+c,c+' – < '+d,'≥ '+d];
+      }
     },
     trending:{
       title:t('海外からの観光客到着数','International tourist arrivals'),
@@ -32,12 +35,11 @@ window.TORAMI_ATLAS = function({all,by,t,esc,photo,href,validURL,compactCount,vi
     const stored=Number(b.daily)>0&&b.updatedAt&&b.basis;
     const row=data.budget[d.code];
     if(!stored&&!row)return null;
-    const [value,currency,region]=stored?[Number(b.daily),b.currency]:row;
-    const rate={JPY:1,EUR:165,USD:150}[currency];
-    if(!rate||!(value>0))return null;
-    const yen=Math.round(value*rate);
+    const original=stored?window.TORAMI_MONEY.budgetSource(b):{amount:row[0],iso:row[1]};
+    const yen=window.TORAMI_MONEY.quote(original.amount,original.iso,'JPY').amount;
+    if(!(yen>0))return null;
     const level=1+[5000,10000,20000,30000].filter(limit=>yen>=limit).length;
-    return {level,value:yen,detail:'¥'+yen.toLocaleString()+' / '+t('人・日','person/day')+(currency==='JPY'?'':' · '+currency+' '+value.toLocaleString()),note:stored?b.basis:'Budget Your Trip',date:stored?b.updatedAt:data.checked,source:stored?validURL(b.source):'https://www.budgetyourtrip.com/'+region+'/rankings'};
+    return {level,value:yen,detail:window.TORAMI_MONEY.format(original.amount,original.iso)+' / '+t('人・日','person/day'),note:'Budget Your Trip · '+original.amount+' '+original.iso,date:stored?b.updatedAt:data.checked,source:stored?validURL(b.source):'https://www.budgetyourtrip.com/'+row[2]+'/rankings'};
   }
   function safetyRecord(d){
     const info=d.safety||{},saved=info.summary&&info.updatedAt&&validURL(info.source);
@@ -125,6 +127,7 @@ window.TORAMI_ATLAS = function({all,by,t,esc,photo,href,validURL,compactCount,vi
     for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{
       const fromMenu=more.contains(b);choose(b.dataset.mode);if(fromMenu)toggle.focus({preventScroll:true});
     };
+    window.addEventListener('torami-currency-change',()=>{if(mode==='budget')choose('budget')});
     choose('all');
     return {
       refresh(){if(mode==='my')choose('my')},
