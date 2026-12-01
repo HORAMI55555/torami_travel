@@ -49,12 +49,12 @@
     if(lang==='en')q.set('lang','en');
     if(target)return 'city.html?'+q.toString();
     q.delete('country');q.delete('city');q.set('reviewCity',r.city.en||r.city.ja);
-    return 'country-'+encodeURIComponent(r.countryId)+'.html?'+q+'#hotel-experience-guide';
+    return 'countries/'+encodeURIComponent(r.countryId)+'.html?'+q+'#hotel-experience-guide';
   }
   function detailUrl(r,lang){
     const q=new URLSearchParams({review:r.id});
     if(lang==='en')q.set('lang','en');
-    return 'country-'+encodeURIComponent(r.countryId)+'.html?'+q+'#review-'+encodeURIComponent(r.id);
+    return 'countries/'+encodeURIComponent(r.countryId)+'.html?'+q+'#review-'+encodeURIComponent(r.id);
   }
   function stateFor(options){
     const query=new URLSearchParams(location.search || '');
