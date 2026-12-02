@@ -14,15 +14,9 @@ window.TORAMI_BOUTIQUE = function ({t, esc, track}) {
     ['amethyst', 'Amethyst', 'アメジスト', '#695080']
   ];
   const catalog = [
-    ['planner','The Jewel Travel Planner','デジタル旅行手帳','Digital travel planner',
-      '旅程、予算、旅先で書いた一行。ひとつの手帳が、帰るころには自分だけの一冊に。',
-      'Plans, expenses and a line from the road. Come home with a book that belongs to you.'],
-    ['city-guide','The Jewel City Guide','デジタル旅行ガイド','Digital city guides',
-      '朝の寄り道から夕暮れの特等席まで。街を歩くための、とっておきの旅の小冊子。',
-      'From a morning detour to a sunset viewpoint, a pocket companion for exploring a city.'],
-    ['passport','The Jewel Passport','デジタルパスポート','Digital travel passport',
-      '旅した国と、忘れたくない瞬間を集める。世界にひとつのスタンプコレクション。',
-      'Collect the places and moments you want to remember in a personal travel stamp collection.']
+    {id:'planner', name:'Travel Planner', ja:'デジタル旅行手帳'},
+    {id:'city-guide', name:'City Guide', ja:'デジタル旅行ガイド'},
+    {id:'passport', name:'Passport', ja:'デジタルパスポート'}
   ];
   const chapters = [
     ['Dream','旅を思い描く','Dream',1,5,[
@@ -48,16 +42,25 @@ window.TORAMI_BOUTIQUE = function ({t, esc, track}) {
     return {name: typeof saved?.name === 'string' ? saved.name.slice(0,48) : '',
       theme: themes.some(theme => theme[0] === saved?.theme) ? saved.theme : 'aquamarine'};
   }
-  function collection() {
-    return `<div class="bt-products">${catalog.map(([id,name,ja,en,jaIntro,enIntro],i) => {
-      const img = `<img loading="lazy" decoding="async" src="${art}product-${id}.webp" alt="${esc(t(ja+'の装丁',name+' cover'))}" width="316" height="308">`;
-      return `<article class="bt-product" data-product="${i ? id : 'travel-planner'}">${i ? `<div class="bt-art">${img}</div>` : `<a class="bt-art" href="${plannerLink}" aria-label="${esc(name)}">${img}</a>`}<div class="bt-product-copy"><h3>${i ? name : `<a href="${plannerLink}">${name}</a>`}</h3><p class="bt-sub">${t(ja,en)}</p><p>${t(jaIntro,enIntro)}</p>${i ? '<button class="bt-action" disabled>Coming Soon</button>' : action(t('詳しく見る','Explore planner'),plannerLink)}</div></article>`;
-    }).join('')}</div>`;
+  function collection(home=false) {
+    const cards = catalog.map(({id,name,ja},index) => {
+      const available = index===0;
+      const fullName = 'The Jewel ' + name;
+      const img = `<img ${home?'loading="lazy"':''} decoding="async" src="${art}product-${id}.webp" alt="${esc(t(ja+'の表紙',fullName+' cover'))}" width="316" height="308">`;
+      const illustration = available ? `<a class="bt-art" href="${plannerLink}" aria-label="${esc(fullName)}">${img}</a>` : `<div class="bt-art">${img}</div>`;
+      const state = available ? action(t('詳しく見る','View details'),plannerLink) : '<button type="button" class="bt-action" disabled>Coming Soon</button>';
+      return `<article class="bt-product" data-product="${available?'travel-planner':id}">${illustration}<div class="bt-product-copy"><h3><span class="bt-series">The Jewel </span>${name}</h3>${lang==='ja'?`<p class="bt-sub">${ja}</p>`:''}${state}</div></article>`;
+    });
+    return `<div class="bt-products">${cards.join('')}</div>`;
   }
-  const shelf = () => `<section class="bt-shell bt-home"><div class="bt-sectiontitle"><small>TORAMI BOUTIQUE</small><h2>The Signature Collection</h2></div>${collection()}</section>`;
-  const previewCTA = () => `<section class="bt-personal-cta"><div><small>${t('名前と宝石色を選んで、最初の3ページへ','Choose a name and a jewel tone to see the first three pages')}</small><h2>Personalize Your Planner</h2></div>${action(t('無料プレビュー','Free preview'),previewLink)}</section>`;
+  const shelf = () => `<section class="bt-shell bt-home"><div class="bt-sectiontitle"><a class="bt-kicker" href="boutique.html">TORAMI BOUTIQUE</a><h2>The Signature Collection</h2></div>${collection(true)}</section>`;
+  const previewCTA = () => `<section class="bt-personal-cta"><div><small>${t('あなたの名前と宝石色で','Your name, your jewel tone')}</small><h2>Personalize Your Planner</h2></div>${action(t('無料プレビュー','Free preview'),previewLink)}</section>`;
+  const chaptersStrip = () => {
+    const milestones = [['calendar','Plan','旅の計画'],['plane','Travel','旅を楽しむ'],['camera','Record','写真で残す'],['book','Memory','思い出を一冊に'],['diamond','Collect','旅のコレクション']];
+    return `<ul class="bt-milestones" aria-label="${t('コレクションのテーマ','Collection themes')}">${milestones.map(([icon,name,ja])=>`<li><img src="assets/torami-crystal/icons/travel/${icon}.svg" alt="" width="22" height="22"><span>${name}</span>${lang==='ja'?`<small>${ja}</small>`:''}</li>`).join('')}</ul>`;
+  };
   function boutique() {
-    return `<article class="bt-store"><header class="bt-hero"><img src="${art}hero-background.webp" width="1672" height="941" alt="" fetchpriority="high"><div class="bt-hero-type"><p>✧ TORAMI ✧</p><h1>BOUTIQUE</h1><em>Treasures for Every Journey</em><span>${t('旅を、もっと特別に。','Make every journey yours.')}</span></div></header><div class="bt-shell"><div class="bt-sectiontitle"><h2>The Signature Collection</h2><p>${t('旅のすべてを、美しい宝物にする。特別なコレクション。','Digital editions for planning, exploring and remembering.')}</p></div>${collection()}${previewCTA()}</div></article>`;
+    return `<article class="bt-store"><div class="bt-shell"><div class="bt-sectiontitle"><h2>The Signature Collection</h2><p>${t('旅のすべてを、美しい宝物に。','Digital editions for planning, exploring and remembering.')}</p></div>${collection()}${chaptersStrip()}${previewCTA()}</div></article>`;
   }
   function detail() {
     return `<article class="bt-detail bt-shell">${title()}<section class="bt-catalogue"><div class="bt-detail-art"><img src="${art}product-planner.webp" alt="${t('サントリーニの装画と金箔風の縁取りをあしらった手帳','Planner cover with a Santorini illustration and gold edging')}" width="316" height="308"></div><div class="bt-catalogue-body"><small class="bt-kicker">INSIDE THE PLANNER</small><h2>${t('この手帳の中身','Inside the planner')}</h2><p>${t('行きたい場所を思い描くところから、旅を振り返る最後の一枚まで。6章・全40ページの構成です。','From the first spark of a trip to its final photograph. Six chapters across forty pages.')}</p><div class="bt-catalogue-entries">${chapters.map(([name,ja,en,start,end,items],index) => `<details ${index===0?'open':''}><summary><span>${two(start)}–${two(end)}</span><strong>${name}</strong>${lang==='ja'?`<small>${ja}</small>`:''}</summary><p>${items.map(([j,e])=>t(j,e)).join(lang==='ja'?' ／ ':' · ')}</p></details>`).join('')}</div></div></section>${previewCTA()}<div class="bt-bottom"><a href="boutique.html">← The Signature Collection</a></div></article>`;
@@ -124,8 +127,10 @@ window.TORAMI_BOUTIQUE = function ({t, esc, track}) {
       const next=Number(button.dataset.samplePage);
       if (!Number.isInteger(next)||next<0||next>2)return;
       const fromTabs=!!button.closest('.bt-sample-tabs');
+      const direction=Math.sign(next-index);
       index=next;draw();
-      const target=fromTabs?stage.querySelector('.bt-sample-tabs [aria-pressed=true]'):stage.querySelector(`.bt-turn button[data-sample-page="${index===2 ? 1 : index+1}"]`);
+      const directionButton=stage.querySelector(`.bt-turn button[data-sample-page="${index+direction}"]:not(:disabled)`);
+      const target=fromTabs?stage.querySelector('.bt-sample-tabs [aria-pressed=true]'):(directionButton||stage.querySelector('.bt-turn button:not(:disabled)'));
       if(target)target.focus({preventScroll:true});
     });
   }

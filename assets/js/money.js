@@ -29,7 +29,6 @@
     if (currency) return currency;
     const preference = stored(storageKey);
     currency = currencies.includes(preference) ? preference : english() ? 'USD' : 'JPY';
-    if (!window.TORAMI_SSR && !currencies.includes(preference)) persist(currency);
     return currency;
   }
   function set(code) {

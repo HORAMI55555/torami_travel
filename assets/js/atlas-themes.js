@@ -3,12 +3,12 @@ window.TORAMI_ATLAS = function({all,by,t,esc,photo,href,validURL,compactCount,vi
   const data=window.TORAMI_ATLAS_RATINGS;
   const pdf='https://www.tourism.gov.in/static/uploads/2026/09/a1ff37713ad3922f69778dca13aa65ab.pdf';
   const colors=['#157bcb', '#24ccd1', '#68dbad', '#f0bf63', '#df85aa'];
-  const primary=[['all','All'],['safety','Safety'],['budget','Budget'],['trending','Arrivals']];
+  const primary=[['all',t('すべて','All')],['safety',t('治安','Safety')],['budget',t('旅費','Budget')],['trending',t('到着数','Arrivals')]];
   const collections=[
-    {key:'summer',title:'Summer',caption:t('6〜8月のおすすめ月を登録した旅先','Destinations with June–August in their season notes')},
-    {key:'winter',title:'Winter',caption:t('12〜2月のおすすめ月を登録した旅先','Destinations with December–February in their season notes')},
-    {key:'my',title:'My Travels',caption:t('あなたが訪問済みに登録した旅先','Places in your passport')},
-    {key:'torami',title:'TORAMI’s Travels',caption:t('トラみちゃんが訪れた旅先','Places TORAMI has visited')}
+    {key:'summer',title:t('夏の気候','Summer'),caption:t('6〜8月のおすすめ月を登録した旅先','Destinations with June–August in their season notes')},
+    {key:'winter',title:t('冬の気候','Winter'),caption:t('12〜2月のおすすめ月を登録した旅先','Destinations with December–February in their season notes')},
+    {key:'my',title:t('マイ旅','My Travels'),caption:t('あなたが訪問済みに登録した旅先','Places in your passport')},
+    {key:'torami',title:t('トラみの訪問国','TORAMI’s Travels'),caption:t('トラみちゃんが訪れた旅先','Places TORAMI has visited')}
   ];
   const scales={
     safety:{
@@ -67,10 +67,10 @@ window.TORAMI_ATLAS = function({all,by,t,esc,photo,href,validURL,compactCount,vi
   const readers={safety:safetyRecord,budget:budgetRecord,trending:trendRecord,summer:d=>seasonal(d,'summer'),winter:d=>seasonal(d,'winter')};
   function legend(key){
     const scale=scales[key];
-    return `<div class="scale-header"><p class="eyebrow">${key.toUpperCase()}</p><h3>${scale.title}</h3></div><ol class="jewel-scale">${scale.labels.map((label,i)=>`<li><i class="scale-stone" style="--stone:${colors[i]}"></i><span>LEVEL ${i+1}</span><strong>${label}</strong></li>`).join('')}</ol><p class="scale-note">${scale.note}</p><p class="scale-missing"><i></i>${t('パールホワイト：データなし・対象外','Pearl white marks unavailable or inapplicable data')}</p>`;
+    return `<div class="scale-header"><p class="eyebrow">${key.toUpperCase()}</p><h3>${scale.title}</h3></div><ol class="jewel-scale">${scale.labels.map((label,i)=>`<li><i class="scale-stone" style="--stone:${colors[i]}"></i><span>LEVEL ${i+1}</span><strong>${label}</strong></li>`).join('')}</ol><details><summary>${t("指標の見方","About this measure")}</summary><p class="scale-note">${scale.note}</p></details><p class="scale-missing"><i></i>${t('パールホワイト：データなし・対象外','Pearl white marks unavailable or inapplicable data')}</p>`;
   }
   function menu(){
-    return `<div class="primary-modes" role="group" aria-label="${t('地図テーマ','Map themes')}">${primary.map(([key,title])=>`<button type="button" data-mode="${key}" aria-pressed="${key==='all'}">${title}</button>`).join('')}</div><button class="more-modes-toggle" id="more-modes-toggle" aria-label="${t('旅のテーマを選ぶ','More travel themes')}" aria-expanded="false" aria-controls="more-modes">›</button><div class="more-modes glass atlas-menu" id="more-modes" hidden><div class="mood-options">${collections.filter(c=>c.ids).map(c=>`<button type="button" data-mode="${c.key}" aria-pressed="false">${photo(by(c.ids[0]))}<span><strong>${c.title}</strong><small>${c.caption}</small></span></button>`).join('')}</div><div class="map-shortcuts">${collections.filter(c=>!c.ids).map(c=>`<button type="button" data-mode="${c.key}" aria-pressed="false">${c.title}</button>`).join('')}</div></div>`;
+    return `<div class="primary-modes" role="group" aria-label="${t('地図テーマ','Map themes')}">${primary.map(([key,title])=>`<button type="button" data-mode="${key}" aria-pressed="${key==='all'}" >${title}</button>`).join('')}</div><button class="more-modes-toggle" id="more-modes-toggle" aria-label="${t('旅のテーマを選ぶ','More travel themes')}" aria-expanded="false" aria-controls="more-modes">›</button><div class="more-modes glass atlas-menu" id="more-modes" hidden><div class="mood-options">${collections.filter(c=>c.ids).map(c=>`<button type="button" data-mode="${c.key}" aria-pressed="false">${photo(by(c.ids[0]))}<span><strong>${c.title}</strong><small>${c.caption}</small></span></button>`).join('')}</div><div class="map-shortcuts">${collections.filter(c=>!c.ids).map(c=>`<button type="button" data-mode="${c.key}" aria-pressed="false">${c.title}</button>`).join('')}</div></div>`;
   }
   function selectedDestinations(key){
     const collection=collections.find(c=>c.key===key);
@@ -120,6 +120,7 @@ window.TORAMI_ATLAS = function({all,by,t,esc,photo,href,validURL,compactCount,vi
         results.innerHTML=`<p>${key==='my'?t('国を選んで、最初の旅を記録しましょう。','Select a country to record your first visit.'):t('このテーマの旅先はまだ登録されていません。','No destinations have been added to this theme yet.')}</p>`;
         return;
       }
+      if(key==="budget")heading.insertAdjacentHTML("beforeend",window.TORAMI_MONEY.selector());
       if(scale)list.sort((a,b)=>(key==='budget'||key==='safety')?records.get(a.id).value-records.get(b.id).value:records.get(b.id).level-records.get(a.id).level);
       const links=list.map(d=>`<a class="atlas-postcard" href="${href(d)}">${photo(d)}<span><strong>${esc(d.en)}</strong><small>${esc(t(d.ja,d.region))}</small>${reader?`<small>Lv.${records.get(d.id).level} · ${esc(records.get(d.id).detail)}</small>`:''}</span></a>`).join('');
       results.innerHTML=scale?`<details><summary>${t('データのある旅先を見る','Explore destinations with data')} (${list.length})</summary><div class="atlas-postcards">${links}</div></details>`:`<div class="atlas-postcards">${links}</div>`;
