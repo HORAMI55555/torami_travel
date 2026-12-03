@@ -47,9 +47,7 @@
     const q=new URLSearchParams();
     q.set('country',r.countryId);q.set('city',target?.id||target?.name||r.city.en||r.city.ja);
     if(lang==='en')q.set('lang','en');
-    if(target)return 'city.html?'+q.toString();
-    q.delete('country');q.delete('city');q.set('reviewCity',r.city.en||r.city.ja);
-    return 'countries/'+encodeURIComponent(r.countryId)+'.html?'+q+'#hotel-experience-guide';
+    return 'city.html?'+q.toString();
   }
   function detailUrl(r,lang){
     const q=new URLSearchParams({review:r.id});
@@ -91,17 +89,18 @@
     const details=Boolean(positive || caution || review || rates.length || current || actualURL || text(item.duration,L));
     return `<article class="rg-card" id="review-${esc(item.id)}" data-review-card="${esc(item.id)}">
       <header><div><small>${esc(kindText(item.kind,L))} · ${esc(country(item.countryId,L))}${city?' / '+esc(city):''}</small><h3>${rank!==null?`<span class="rg-rank" aria-label="${loc('順位','Rank')} ${rank}">${rank}</span>`:''}${esc(title)}</h3></div>
-      <button type="button" data-rg-save="${esc(item.id)}" aria-label="${esc(label+' · '+title)}" aria-pressed="${saved}" title="${esc(label)}"><svg width="19" height="21" viewBox="0 0 20 23" aria-hidden="true"><path d="M4 2h12v18l-6-4-6 4z" stroke="currentColor" fill="${saved?'currentColor':'none'}" stroke-width="1.7" stroke-linejoin="round"/></svg></button></header>
-      <div class="rg-meta">${mark===null?loc('宿泊記録 · 未評価','Stay record · Unrated'):`<span>${esc(metricName)} <b>★ ${mark} / 5</b></span>`}${tag?`<small>${esc(tag)}</small>`:''}</div>
-      ${review?`<p class="rg-review">${esc(review)}</p>`:''}
+      <button type="button" data-rg-save="${esc(item.id)}" aria-label="${esc(label+' · '+title)}" aria-pressed="${saved}" title="${esc(label)}"><svg width="19" height="21" viewBox="0 0 20 23" aria-hidden="true"><path d="M10 19 3.5 12C-3 4 5-1 10 5c5-6 13-1 6.5 7Z" stroke="currentColor" fill="${saved?'currentColor':'none'}" stroke-width="1.7" stroke-linejoin="round"/></svg></button></header>
+      <div class="rg-meta">${mark===null?loc('宿泊記録 · 未評価','Stay record · Unrated'):`<span>${esc(metricName)} <b>◇ ${mark.toFixed(1)} / 5</b></span>`}${tag?`<small>${esc(tag)}</small>`:''}</div>
+      ${review?`<p class="rg-review">${esc(review.length>78?review.slice(0,76)+'…':review)}</p>`:''}
       ${details?`<details class="rg-detail"${st.item===item.id?' open':''}><summary>${loc('評価・利用情報','Ratings & visit details')}</summary>
+      ${review.length>78?`<p>${esc(review)}</p>`:''}
       ${positive?`<p><strong>${loc("良かった点","What worked")}</strong><br>${esc(positive)}</p>`:''}
       ${caution?`<p><strong>${loc("気になった点","Worth knowing")}</strong><br>${esc(caution)}</p>`:''}
-      ${rates.length?`<dl class="rg-ratings">${rates.map(k=>`<div><dt>${esc(text({ja:fields[k][0],en:fields[k][1]},L))}</dt><dd>${score(item,k)} / 5</dd></div>`).join('')}</dl>`:''}
+      ${rates.length?`<dl class="rg-ratings">${rates.map(k=>`<div><dt>${esc(text({ja:fields[k][0],en:fields[k][1]},L))}</dt><dd>◇ ${score(item,k)} / 5</dd></div>`).join('')}</dl>`:''}
       ${text(item.duration,L)?`<p>${loc('所要時間','Duration')} · ${esc(text(item.duration,L))}</p>`:''}
       ${current?`<p><strong>${loc('参考料金','Reference price')} · ${esc(current)} / ${esc(priceUnit)}</strong><small>${esc([sourceChecked,text(item.currentPrice.conditions,L)].filter(Boolean).join(' · '))}</small></p>`:''}
       ${actualURL?`<a class="rg-offsite" data-rg-booking="${esc(item.id)}" href="${esc(affURL || actualURL)}" target="_blank" rel="${affURL?'sponsored ':''}noopener noreferrer">${esc(item.booking.provider)} · ${loc('最新料金を確認','Check current rates')} ↗</a>${affURL?`<small>${loc('広告リンク','Sponsored link')}</small>`:''}`:''}</details>`:''}
-      <footer>${st.fixed===item.countryId&&city?`<a href="${esc(cityUrl(item,L))}">${esc(city)} · ${loc('都市の情報','City guide')} ↗</a>`:`<a href="${esc(detailUrl(item,L))}">${esc(country(item.countryId,L))} · ${loc('旅ガイド','Travel guide')} ↗</a>`}</footer></article>`;
+      <footer><a href="contact.html?review=${encodeURIComponent(item.id)}">${loc('この記録について相談','Ask about this review')}</a> · ${st.fixed===item.countryId&&city?`<a href="${esc(cityUrl(item,L))}">${esc(city)} · ${loc('都市の情報','City guide')} ↗</a>`:`<a href="${esc(detailUrl(item,L))}">${esc(country(item.countryId,L))} · ${loc('旅ガイド','Travel guide')} ↗</a>`}</footer></article>`;
   }
   function options(list,value){
     return list.map(([id,label])=>`<option value="${esc(id)}"${id===value?' selected':''}>${esc(label)}</option>`).join('');
@@ -119,7 +118,7 @@
   }
   function renderResults(st){
     const rows=visible(filterRows(st),st),saved=savedIDs(),loc=(ja,en)=>tr(st.lang,ja,en);
-    return `<div class="rg-count" aria-live="polite">${rows.length}${loc('件',' records')}${st.view==='rank'?' · '+loc('トラみの実体験評価','TORAMI’s personal ratings'):''}</div><div class="rg-grid">${rows.slice(0,st.limit).map(({item,rank})=>card(item,rank,st,saved.has(item.id))).join('')}</div>${!rows.length?`<p class="rg-empty">${st.view==='saved'&&!saved.size?loc('レビューのしおりを押すと、ここに保存されます。','Bookmark a review to keep it here.'):loc('条件に合うレビューはありません。','No reviews match your filters.')}</p>`:''}${rows.length>st.limit?`<button type="button" data-rg-more>${loc('もっと見る','Show more')} ＋</button>`:''}`;
+    return `<div class="rg-count" aria-live="polite">${rows.length}${loc('件',' records')}${st.view==='rank'?' · '+loc('トラみの実体験評価','TORAMI’s personal ratings'):''}</div><div class="rg-grid">${rows.slice(0,st.limit).map(({item,rank})=>card(item,rank,st,saved.has(item.id))).join('')}</div>${!rows.length?`<p class="rg-empty">${st.view==='saved'&&!saved.size?loc('レビューのハートを押すと、ここに保存されます。','Bookmark a review to keep it here.'):loc('条件に合うレビューはありません。','No reviews match your filters.')}</p>`:''}${rows.length>st.limit?`<button type="button" data-rg-more>${loc('もっと見る','Show more')} ＋</button>`:''}`;
   }
   function content(st){
     const rows=filterRows(st),L=st.lang,loc=(ja,en)=>tr(L,ja,en);
@@ -129,11 +128,11 @@
     const types=st.view==='rank'?['hotel','activity']:['all','hotel','activity'];
     const title=st.view==='saved'?loc('保存した宿・体験','Saved stays & experiences'):st.view==='rank'?loc('宿泊・体験ランキング','Stay & experience rankings'):loc('泊まった宿・旅の体験','Stays & experiences');
     return `<header class="rg-head"><div><p class="eyebrow">TORAMI TRAVEL JOURNAL</p><h2>${title}</h2></div></header>${st.item?`<button type="button" data-rg-clear-item>← ${loc('この国のレビュー一覧','All reviews in this country')}</button>`:''}
-      <div class="rg-kinds" role="group" aria-label="${loc('レビュー種別','Review type')}">${types.map(k=>`<button type="button" data-rg-kind="${k}" aria-pressed="${st.kind===k}">${k==='all'?loc('すべて','All'):kindText(k,L)}</button>`).join('')}</div>
-      <div class="rg-filters">${!st.fixed?`<label>${loc('国','Country')}<select data-rg-field="countryId">${options([['',loc('すべての国','All countries')],...countries],st.countryId)}</select></label>`:''}
+      <label class="review-search">${loc('キーワード','Keyword')}<input type="search" data-rg-field="q" value="${esc(st.q)}" placeholder="${loc('施設・体験名で検索','Search reviews')}"></label><div class="rg-kinds" role="group" aria-label="${loc('レビュー種別','Review type')}">${types.map(k=>`<button type="button" data-rg-kind="${k}" aria-pressed="${st.kind===k}">${k==='all'?loc('すべて','All'):kindText(k,L)}</button>`).join('')}</div>
+      <details class="review-options"${st.city||st.countryId&&!st.fixed||st.view==='rank'?' open':''}><summary>${loc('絞り込み・並べ替え','Filters & sorting')}</summary><div class="rg-filters">${!st.fixed?`<label>${loc('国','Country')}<select data-rg-field="countryId">${options([['',loc('すべての国','All countries')],...countries],st.countryId)}</select></label>`:''}
       ${!st.fixedCity?`<label>${loc('都市・エリア','City or area')}<select data-rg-field="city">${options([['',loc('すべての都市','All cities')],...cities],st.city)}</select></label>`:''}
       ${st.view==='rank'?`<label>${loc('評価項目','Rating category')}<select data-rg-field="metric">${options(categories[st.kind].map(k=>[k,fields[k][L==='en'?1:0]]),st.metric)}</select></label><label>${loc('並び順','Sort by')}<select data-rg-field="order">${options([['desc',loc('高評価順','Highest rated')],['asc',loc('低評価順','Lowest rated')]],st.order)}</select></label>`:''}
-      <label>${loc('キーワード','Keyword')}<input type="search" data-rg-field="q" value="${esc(st.q)}" placeholder="${loc('施設・体験名で検索','Search reviews')}"></label></div>
+      </div></details>
       <div class="rg-results">${renderResults(st)}</div>`;
   }
   function panel(opts={}){

@@ -95,7 +95,7 @@ window.TORAMI_BOUTIQUE = function ({t, esc, track}) {
     else body = calendar();
     return `<div class="bt-sample-top"><small class="bt-kicker">THE JEWEL TRAVEL PLANNER</small><h2 tabindex="-1">${t('3ページの見本','Three-page sample')}</h2></div><div class="bt-reader" style="--sample-ink:${ink}" data-theme="${v.theme}"><div class="bt-sample-tabs" role="group" aria-label="${t('ページを選ぶ','Select page')}">${pageNames.map((n,i)=>`<button type="button" data-sample-page="${i}" aria-pressed="${i===index}">${two(i+1)} <span>${n}</span></button>`).join('')}</div><section class="bt-print bt-print-${index}" aria-label="${esc(pageNames[index])}">${body}${index>0?`<div class="bt-paper-footer"><span>${esc(v.name.trim() || t(themeJa,themeName))}</span><span>${two(index+1)}</span></div>`:''}</section><div class="bt-turn"><button type="button" data-sample-page="${index-1}" ${index===0?'disabled':''} aria-label="${t('前のページ','Previous page')}">‹</button><span aria-live="polite">${pageNames[index]} · ${index+1} / 3</span><button type="button" data-sample-page="${index+1}" ${index===2?'disabled':''} aria-label="${t('次のページ','Next page')}">›</button></div></div>`;
   }
-  const reviewDirectory = () => `<div class="bt-shell"><header class="bt-mini"><p class="bt-kicker">TORAMI TRAVEL JOURNAL</p><h1>Stays &amp; Experiences</h1><p>${t('トラみちゃんの宿泊・体験レビュー','First-hand hotel and experience reviews')}</p></header>${window.TORAMI_REVIEW_GUIDE.panel({view:new URLSearchParams(location.search).get('reviewsView')==='rank'?'rank':'guide',lang})}<div class="bt-bottom"><a href="boutique.html">TORAMI BOUTIQUE ↗</a></div></div>`;
+  const reviewDirectory = () => `<div class="bt-shell"><header class="bt-mini"><p class="bt-kicker">AQUAMARINE EDITORIAL</p><h1>Stays &amp; Experiences</h1><p>${t('トラみちゃんの宿泊・体験レビュー','First-hand hotel and experience reviews')}</p></header>${window.TORAMI_REVIEW_GUIDE.panel({view:new URLSearchParams(location.search).get('reviewsView')==='rank'?'rank':'guide',lang})}<div class="bt-bottom"><a href="boutique.html">TORAMI BOUTIQUE ↗</a></div></div>`;
   function bind() {
     if (document.body.dataset.page==='travel-planner' && location.hash==='#personalize') {
       location.replace(previewLink + location.search);
@@ -105,7 +105,9 @@ window.TORAMI_BOUTIQUE = function ({t, esc, track}) {
     const form = document.getElementById('bt-preview-form'), stage = document.getElementById('bt-sample');
     if (!form||!stage) return;
     let v = profile(), index=0;
-    const draw = () => {stage.innerHTML=sample(v,index)};
+    const draw = () => {
+      stage.innerHTML=sample(v,index)+`<button type="button" class="button soft" data-print-sample>${t('3ページをPDFに保存','Save three-page PDF')}</button>`;
+    };
     form.addEventListener('input', () => {
       v = {name:form.elements['cover-name'].value.slice(0,48), theme:themeFor(form.elements['bt-theme'].value)[0]};
       document.getElementById('bt-live-cover').innerHTML = cover(v);
@@ -122,6 +124,17 @@ window.TORAMI_BOUTIQUE = function ({t, esc, track}) {
       if(typeof track==='function')track('boutique-preview');
     });
     stage.addEventListener('click', event => {
+      if(event.target.closest('[data-print-sample]')){
+        const book=document.createElement('section');book.className='print-preview-book';
+        for(let i=0;i<3;i++){
+          const tpl=document.createElement('template');tpl.innerHTML=sample(v,i);
+          const leaf=tpl.content.querySelector('.bt-reader');leaf.querySelectorAll('button,.bt-sample-tabs').forEach(el=>el.remove());
+          book.append(leaf);
+        }
+        document.body.append(book);
+        window.addEventListener('afterprint',()=>book.remove(),{once:true});
+        window.print();return;
+      }
       const button=event.target.closest('[data-sample-page]');
       if(!button||button.disabled) return;
       const next=Number(button.dataset.samplePage);

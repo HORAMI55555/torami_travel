@@ -40,15 +40,6 @@
     background:#117389;border:1px solid #bfbb94;border-radius:32px;
     box-shadow:inset 0 1px 2px #ffffff90;
   }
-  .site-header .header-inner::before {
-    content:"";position:absolute;inset:-1px;z-index:-1;pointer-events:none;
-    border-radius:inherit;opacity:.58;
-    border-image:url('../torami-crystal/common/header-glass.webp') 70 175 fill / 12px 38px stretch;
-  }
-  .site-header .header-inner::after {
-    content:"";position:absolute;inset:2px;z-index:-1;pointer-events:none;border-radius:inherit;
-    background:linear-gradient(180deg,#07526720,#07526780 32%,#07526780 72%,#07526730);
-  }
   .site-header .brand {
     display:inline-flex;align-items:center;flex:0 0 auto;min-height:44px;gap:8px;
     color:#fff;letter-spacing:.1em;text-shadow:0 1px 3px #145364;
@@ -178,7 +169,7 @@
 }
 @media screen and (max-width:850px),screen and (hover:none) and (pointer:coarse) {
   /* A single image anchored outside the scroller covers both mobile toolbar states. */
-  html {background:#bbdfe1!important}
+  
   body::before,body::after {display:none!important;content:none!important;background:none!important}
   #app>.mobile-backdrop,body[data-page=home] #app>.mobile-backdrop {
     display:block;position:fixed;z-index:-1;inset:0 0 auto;
