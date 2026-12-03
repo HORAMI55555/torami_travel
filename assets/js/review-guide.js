@@ -82,18 +82,21 @@
     const L=st.lang,loc=(ja,en)=>tr(L,ja,en),city=text(item.city,L),title=text(item.name,L);
     const review=text(item.review,L),overall=score(item,'overall'),metric=score(item,st.metric);
     const mark=st.view==='rank'?metric:overall, metricName=fields[st.view==='rank'?st.metric:'overall'][L==='en'?1:0];
-    const actualURL=verifiedUrl(item.booking?.url),affURL=actualURL && verifiedUrl(item.booking?.affiliateUrl);
+    const actualURL=item.bookingPending?'':verifiedUrl(item.booking?.url),affURL=actualURL && verifiedUrl(item.booking?.affiliateUrl);
     const current=money(item.currentPrice,L),rates=Object.keys(fields).filter(k=>score(item,k)!==null && k!=='overall');
     const label=saved?loc('保存を解除','Unsave review'):loc('My Tripに保存','Save to My Trip');
     const tag=typeof item.period==='string' && /^[\d.\s\-–/〜~年月日]+$/.test(item.period) && (L==='ja'||!/[年月日]/.test(item.period)) ? item.period : item.date;
     const sourceChecked=item.currentPrice?.checkedAt || '',priceUnit=loc(item.kind==='hotel'?'1室1泊':'1人',item.kind==='hotel'?'per room/night':'per person');
-    const details=Boolean(review || rates.length || current || actualURL || text(item.duration,L));
+    const positive=L==="en"?item.positiveEn:item.positiveJa,caution=L==="en"?item.cautionEn:item.cautionJa;
+    const details=Boolean(positive || caution || review || rates.length || current || actualURL || text(item.duration,L));
     return `<article class="rg-card" id="review-${esc(item.id)}" data-review-card="${esc(item.id)}">
       <header><div><small>${esc(kindText(item.kind,L))} · ${esc(country(item.countryId,L))}${city?' / '+esc(city):''}</small><h3>${rank!==null?`<span class="rg-rank" aria-label="${loc('順位','Rank')} ${rank}">${rank}</span>`:''}${esc(title)}</h3></div>
       <button type="button" data-rg-save="${esc(item.id)}" aria-label="${esc(label+' · '+title)}" aria-pressed="${saved}" title="${esc(label)}"><svg width="19" height="21" viewBox="0 0 20 23" aria-hidden="true"><path d="M4 2h12v18l-6-4-6 4z" stroke="currentColor" fill="${saved?'currentColor':'none'}" stroke-width="1.7" stroke-linejoin="round"/></svg></button></header>
-      <div class="rg-meta">${mark===null?'':`<span>${esc(metricName)} <b>★ ${mark} / 5</b></span>`}${tag?`<small>${esc(tag)}</small>`:''}</div>
+      <div class="rg-meta">${mark===null?loc('宿泊記録 · 未評価','Stay record · Unrated'):`<span>${esc(metricName)} <b>★ ${mark} / 5</b></span>`}${tag?`<small>${esc(tag)}</small>`:''}</div>
       ${review?`<p class="rg-review">${esc(review)}</p>`:''}
       ${details?`<details class="rg-detail"${st.item===item.id?' open':''}><summary>${loc('評価・利用情報','Ratings & visit details')}</summary>
+      ${positive?`<p><strong>${loc("良かった点","What worked")}</strong><br>${esc(positive)}</p>`:''}
+      ${caution?`<p><strong>${loc("気になった点","Worth knowing")}</strong><br>${esc(caution)}</p>`:''}
       ${rates.length?`<dl class="rg-ratings">${rates.map(k=>`<div><dt>${esc(text({ja:fields[k][0],en:fields[k][1]},L))}</dt><dd>${score(item,k)} / 5</dd></div>`).join('')}</dl>`:''}
       ${text(item.duration,L)?`<p>${loc('所要時間','Duration')} · ${esc(text(item.duration,L))}</p>`:''}
       ${current?`<p><strong>${loc('参考料金','Reference price')} · ${esc(current)} / ${esc(priceUnit)}</strong><small>${esc([sourceChecked,text(item.currentPrice.conditions,L)].filter(Boolean).join(' · '))}</small></p>`:''}

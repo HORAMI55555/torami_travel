@@ -1,59 +1,57 @@
-:root {
- --nav-height:calc(62px + env(safe-area-inset-top,0px));
- --banner-height:min(33.333vw,23svh,225px);
- --crystal-card:url('../torami-crystal/ui/card-aqua.webp');
- --pearl-card:url('../torami-crystal/ui/card-pearl.webp');
- --prism-card:url('../torami-crystal/ui/card-prism.webp');
- --aqua-button:url('../torami-crystal/ui/button-secondary.webp');
- --deep-button:url('../torami-crystal/ui/button-primary.webp');
- scroll-padding-top:calc(var(--nav-height) + 12px);
+:root{
+ --tiffany:#0abab5;--aqua:#a5e8e3;--pearl:#f6fcfb;--ink:#164d55;--text:var(--ink);--muted:#416d72;--primary:#126b70;--rim:#ffffffe0;--edge:#164d5533;
+ --surface:linear-gradient(135deg,#f6fcfbf2,#d9f4f0ed 73%,#e8e6f6ed);--jewel-primary:linear-gradient(155deg,#207f83,#126b70 55%,#164d55);
+ --jewel-glass:linear-gradient(145deg,#ffffffed,#bce8e5df);--jewel-shadow:inset 0 1px 1px #fff,0 6px 22px #164d5517;--nav-height:calc(60px + env(safe-area-inset-top,0px));scroll-padding-top:calc(var(--nav-height) + 12px)
 }
-html:has(.chapter-banner){scroll-padding-top:calc(var(--nav-height) + var(--banner-height) + 12px)}
-body{min-width:0;background:transparent!important}
-body::before,body::after{display:none!important}
-.world-backdrop{position:fixed;inset:0;z-index:-1;pointer-events:none;background:#c5eef0 url('../torami-crystal/common/background-desktop.webp') center/cover no-repeat}
-@media(max-width:767px){.world-backdrop{top:calc(-8px - env(safe-area-inset-top));height:calc(100lvh + 24px + env(safe-area-inset-top));background-image:url('../torami-crystal/common/background-mobile.webp')}}
-body .site-header {position:fixed!important;inset:0 0 auto;height:var(--nav-height);z-index:80;padding:env(safe-area-inset-top) 0 0;background:transparent;border:0;box-shadow:none}
-body .site-header .header-inner{height:62px;max-width:none;min-height:0;border:0;border-radius:0;padding-inline:clamp(7px,2.3vw,40px);background:transparent url('../torami-crystal/ui/header-glass.webp') center/100% 100% no-repeat}
-body .site-header .header-inner::before,body .site-header .header-inner::after{content:none}
-.site-header .brand,.site-header .site-nav a,.site-header .language-toggle{color:white;text-shadow:0 1px 3px #003646}
-.site-header :is(.menu-toggle,.nav-back){background:url('../torami-crystal/ui/menu-round.webp') center/100% 100%}
+html{background:#c6eceb}body{min-width:0;color:var(--ink);background:transparent!important}body::before,body::after{display:none!important}
+.world-backdrop{position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(110deg,#f6fcfb08,#effafa17 47%,#f9f6ff08),url('../torami-crystal/common/aqua-desktop.webp') center/cover}
 #app{padding-top:var(--nav-height)}
-.chapter-banner{position:fixed;inset:var(--nav-height) 0 auto;z-index:32;height:var(--banner-height);background:var(--crystal-card) center/cover;box-shadow:0 1px 3px #31627344}
-.chapter-banner h1{margin:0;height:100%;display:grid;place-items:center}
-.chapter-banner img{width:auto;height:100%;max-width:100%;aspect-ratio:3/1;display:block}
-.chapter-banner + main{padding-top:var(--banner-height)}
+body .site-header{position:fixed!important;inset:0 0 auto;height:var(--nav-height);padding:env(safe-area-inset-top) 0 0;z-index:80;background:#e3f6f4f5;border-bottom:1px solid var(--edge);box-shadow:0 3px 16px #164d5512}
+body .site-header .header-inner{background:none;box-shadow:none;border:none;border-radius:0;max-width:1500px;min-height:0;height:60px;padding-inline:clamp(8px,3vw,44px)}
+body .site-header .header-inner::before,body .site-header .header-inner::after{content:none}
+body .site-header :is(.brand,.language-toggle,.site-nav a,.nav-back,.menu-toggle){color:var(--ink);text-shadow:none}
+body .site-header .brand svg{color:var(--primary)}body .site-header .menu-toggle span{background:var(--ink)}
+body .site-header :is(.menu-toggle,.nav-back){background:var(--jewel-glass);border-color:var(--edge)}
+body .site-header .site-nav a[aria-current=page]{background:var(--jewel-primary);color:white}
+body .site-header .site-nav .boutique-nav[aria-current=page]{background:#65547b}
+body .site-header .site-nav a:hover{color:var(--ink);background:#c6e9e6}
+.chapter-banner{position:relative;margin:0 auto;width:min(100%,920px)}
+.chapter-banner h1{margin:0}.chapter-banner img{display:block;width:100%;height:auto;aspect-ratio:3/1}
 .chapter-banner + main > :is(.collection-hero,.page-intro),.chapter-banner + main .bt-hero{display:none}
-.page-currency{max-width:1080px;margin:10px auto 0;padding-inline:15px;display:flex;justify-content:flex-end;align-items:center;gap:6px;font-size:.82rem}
-.page-currency select{min-height:36px;padding:3px 19px;border:0;color:#164654;background:var(--aqua-button) center/100% 100%}
-.sister-card{display:flex;align-items:center;gap:16px;width:min(90%,620px);margin:28px auto;padding:16px 22px;background:var(--pearl-card) center/100% 100%;border:1px solid #c9b88d;border-radius:18px;color:#194958;text-decoration:none}
-.sister-card span{display:grid;gap:3px;font-size:.84rem}.sister-card small{letter-spacing:.16em}.sister-card strong{font:600 clamp(17px,3vw,23px) Georgia,serif}.sister-card b{margin-left:auto}
-#app :is(.button,.home-quick-links a,.glass-ribbon button,.feature-tabs a,.map-switcher button,.quiz-options button,.filter-bottom button,.map-zoom button,.album-filters button,.text-button){background:var(--aqua-button) center/100% 100% no-repeat;color:#124955}
-#app :is(.button:not(.soft),button[aria-pressed=true],button[aria-selected=true],.feature-tabs a[aria-current=page]){background:var(--deep-button) center/100% 100% no-repeat;color:#fff;text-shadow:0 1px 2px #13494f}
-#app :is(.glass,.destination-card,.album-filters,.review-card,.feature-panel,.trip-panel){background:var(--crystal-card) center/100% 100% no-repeat}
-#app :is(.feature-tabs,.map-switcher,.glass-ribbon){background:url('../torami-crystal/ui/tab-track.webp') center/100% 100% no-repeat}
-#app :is(.feature-tabs a[aria-current=page],.glass-ribbon button[aria-selected=true],.map-switcher button[aria-pressed=true]){background-image:url('../torami-crystal/ui/tab-active.webp')}
-#app :is(.search-field,.album-filters label:has(input),input[type=search]){background:url('../torami-crystal/ui/search-glass.webp') center/100% 100% no-repeat}
-#app :is(.album-filters,.directory-filters,.gacha-controls) select{background-color:#dff6f6;border:1px solid #b8ad8d;border-radius:12px;color:#164653}
-#app .home-paths .path-card{min-height:112px;padding:18px 22px;color:white;background:linear-gradient(90deg,#0a3b49de,#153d4544),var(--scene) center 53%/cover;border:2px solid #c9b48a;box-shadow:inset 0 0 0 2px #e8f9f68a;text-shadow:0 1px 3px #133d48}
-.path-card small,.path-card p{color:inherit}.path-card:nth-child(1){--scene:url('../img/countries/gr.webp')}.path-card:nth-child(2){--scene:url('../img/countries/is.webp')}.path-card:nth-child(3){--scene:url('../img/countries/jp.webp')}
-#app .gacha-stage{text-align:center}#app .gacha-machine{margin-inline:auto}
-#app #spin-button{position:static;inset:auto;transform:none;display:block;width:min(88%,300px);min-height:48px;margin:12px auto;background:var(--deep-button) center/100% 100%;color:white}
-#app #atlas-caption{padding:10px 14px;margin:7px auto;max-width:700px}.atlas-caption .scale-header h3{font-size:1rem}.atlas-caption .scale-header .eyebrow{display:none}
-#app .jewel-scale{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;font-size:12px}#app .jewel-scale li{min-width:0}#app .jewel-scale .scale-stone{height:14px}
-@media(max-width:760px){#app .hero-brand-area{padding-block:12px 0} #app .hero-brand-area .pearl-brand{margin-block:8px}#app .map-heading{margin-block:8px}#app .destination-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#app .destination-card .card-copy{padding:9px}#app .destination-card h3{font-size:clamp(15px,4vw,20px);overflow-wrap:anywhere}}
-@media(max-height:430px){:root{--banner-height:min(33.33vw,16svh)}}
-.chapter-banner h1{display:flex;align-items:center;justify-content:center;overflow:hidden}
-.chapter-banner h1 img{flex:none;width:min(100%,69svh,675px);height:auto;max-height:none;aspect-ratio:3/1}
-@media(max-height:430px){.chapter-banner h1 img{width:min(100%,48svh)}}
-body:not(:has(#app)){padding-top:var(--nav-height);background:url('../torami-crystal/common/background-desktop.webp') center/cover!important}
-
-body[data-page="boutique"] .chapter-banner{background-image:url('../torami-crystal/boutique/hero-background.webp');background-position:center 46%}
-body .site-header,.site-header .header-inner{backdrop-filter:none;-webkit-backdrop-filter:none}
-@media (max-width:900px) {
- .site-header .site-nav.open {background:#d6f2f2 url('../torami-crystal/ui/card-pearl.webp') center/100% 100%;overflow-y:auto;overscroll-behavior:contain;max-height:calc(100dvh - var(--nav-height) - 12px)}
- .site-header .site-nav.open a{color:#154a57;text-shadow:none}
- .site-header .site-nav.open [aria-current="page"]{background-color:#d2eeee}
- .site-header .site-nav.open .boutique-nav[aria-current="page"]{background-color:#d8c2eb}
- #app :is(.glass,.directory-filters,.site-nav,.live-atlas,.map-results,.heart-button,.dialog-close),.travel-dialog::backdrop{backdrop-filter:none;-webkit-backdrop-filter:none}
+.page-currency{max-width:1100px;margin:12px auto;display:flex;justify-content:end;align-items:center;gap:8px;padding-inline:16px}
+#app :is(.glass,.destination-card,.album-filters,.review-card,.feature-panel,.trip-panel,.travel-dialog){background:var(--surface);border:1px solid var(--edge);border-radius:20px;box-shadow:var(--jewel-shadow)}
+#app :is(.button,.text-button,.feature-tabs a,.glass-ribbon button,.quiz-options button){min-height:44px;border-radius:999px;background:var(--jewel-glass);border:1px solid var(--edge);color:var(--ink);box-shadow:var(--jewel-shadow);text-shadow:none}
+#app :is(.button:not(.soft),.feature-tabs a[aria-current=page],.quiz-options button[aria-pressed=true]){color:#fff;background:var(--jewel-primary)}
+#app :is(input[type=search],select,textarea){border:1px solid var(--edge);background-color:var(--pearl);color:var(--ink);min-height:44px;font-size:1rem}
+#app .od-hero{width:min(94%,1140px);display:grid;grid-template-columns:1.3fr 1fr;align-items:center;gap:5%;padding-block:clamp(18px,3vw,48px);text-align:left}
+.od-hero h1{margin:0}.od-hero h1 img{display:block;width:min(100%,300px);height:auto}.od-hero h2,.od-contact h1{margin:.12em 0;font:500 clamp(34px,4.8vw,76px)/1.04 Georgia,serif;color:var(--ink)}
+.od-hero p{margin:14px 0 18px}.od-actions{display:flex;gap:8px;flex-wrap:wrap}.od-portrait{position:relative;display:block;isolation:isolate;border-radius:85px 20px 65px 20px;overflow:hidden;box-shadow:0 12px 36px #164d552a}.od-portrait img{width:100%;height:clamp(175px,21vw,295px);object-fit:cover;object-position:center 62%;display:block}.od-portrait span,.od-edit-card span{position:absolute;inset:auto 0 0;padding:30px 16px 12px;background:linear-gradient(transparent,#082b38db);color:white}
+.od-map-title,.od-section h2,.od-work h2,.od-duo h2{font:500 clamp(24px,3vw,40px)/1.3 Georgia,'Yu Mincho',serif;color:var(--ink)}
+.od-map-title{text-align:center;margin:12px 0}.od-section,.od-work,.od-contact{margin-block:clamp(28px,5vw,64px)}
+.od-edits,.od-duo{display:grid;gap:clamp(10px,2vw,24px);grid-template-columns:repeat(3,minmax(0,1fr))}
+.od-edit-card{position:relative;overflow:hidden;border-radius:18px}.od-edit-card img{width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;display:block}.od-edit-card span{display:grid}.od-edit-card strong{font:500 clamp(20px,2.5vw,36px)/1.3 Georgia,serif}
+.od-duo{grid-template-columns:repeat(2,minmax(0,1fr))}.od-duo article,.od-work,.od-contact{padding:clamp(16px,3vw,36px);background:var(--surface);border:1px solid var(--edge);border-radius:20px;box-shadow:var(--jewel-shadow)}
+.od-duo .od-og{width:100%;height:auto;display:block;border-radius:10px}.od-duo article h3{font:500 1.35rem Georgia,serif;margin-bottom:0}.od-duo a,.od-contact button{overflow-wrap:anywhere}.od-contact .od-duo{margin:24px 0}.od-contact label,.od-contact textarea{display:block;margin:12px 0 5px}.od-contact textarea{width:100%;padding:12px}.od-contact .button{margin:0 10px 8px 0}.od-contact output{white-space:pre-wrap}
+#app .home-paths .path-card{color:white;background:linear-gradient(90deg,#103f4cdf,#133e4d45),var(--scene) center/cover;border:1px solid var(--rim)}
+.path-card:nth-child(1){--scene:url('../img/countries/gr.webp')}.path-card:nth-child(2){--scene:url('../img/countries/is.webp')}.path-card:nth-child(3){--scene:url('../img/countries/jp.webp')}.path-card :is(small,p){color:inherit}
+#app .gacha-stage{text-align:center}#app #spin-button{position:static;transform:none;display:block;margin:12px auto;min-height:48px}
+@media(max-width:1120px){body .site-header .site-nav.open{background:#e4f6f4;overflow:auto;max-height:calc(100dvh - var(--nav-height) - 10px)}}
+@media(max-width:767px){.world-backdrop{top:calc(-12px - env(safe-area-inset-top));height:calc(100vh + 40px);height:calc(100lvh + 40px + env(safe-area-inset-top));background-image:linear-gradient(110deg,#f6fcfb08,#f6fcfb14 50%,#f9f6ff08),url('../torami-crystal/common/aqua-mobile.webp')}
+#app .od-hero{grid-template-columns:minmax(0,1fr) 28%;gap:8px;width:94%}.od-hero h1 img{width:150px}.od-hero h2{font-size:clamp(22px,6.8vw,40px)}.od-hero p{font-size:.82rem;margin:8px 0}.od-hero .button{font-size:.8rem;padding:7px 10px}.od-portrait{border-radius:48px 48px 12px 12px}.od-portrait img{height:148px}.od-portrait span{font-size:.65rem;padding:18px 6px 7px}.od-duo{grid-template-columns:1fr}.od-edits{grid-template-columns:repeat(2,minmax(0,1fr))}.od-edit-card:first-child{grid-column:1/-1}.od-edit-card:first-child img{aspect-ratio:2.4}.od-edit-card small{font-size:.72rem}
 }
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}#app *{animation-duration:.001ms!important;transition-duration:.001ms!important}}
+#app .od-hero .pearl-brand{width:auto;margin:0;text-align:left}#app .od-hero .pearl-brand img{width:min(100%,255px);height:auto;margin:0}
+.od-hero h2{font-family:Georgia,'Yu Mincho','Hiragino Mincho ProN',serif;font-size:clamp(26px,3.6vw,54px);line-height:1.24;margin:0 0 18px}
+body .site-header .header-inner .language-toggle{color:var(--ink);text-shadow:none}
+@media(max-width:767px){#app .od-hero .pearl-brand img{width:145px}.od-hero h2{font-size:clamp(20px,5vw,29px);margin-bottom:10px}.od-actions .button{min-width:0}}
+.od-matches{padding:16px 20px;margin-block:16px;background:var(--surface);border:1px solid var(--edge);border-radius:16px}.od-matches a{display:grid;grid-template-columns:minmax(56px,auto) 1fr auto;gap:12px;padding:12px 0;border-top:1px solid var(--edge);color:var(--ink);text-decoration:none}.od-matches summary{padding:12px;cursor:pointer}
+.od-score{font:500 1.12rem/1.6 Georgia,serif}.od-score b{font-size:1.4em}.od-export{display:inline-grid;gap:4px;margin:8px;font-size:.85rem}
+@media(min-width:768px){.od-edits:has(>:nth-child(4)){grid-template-columns:repeat(4,minmax(0,1fr))}}
+.od-edit-shell{position:relative;min-width:0}.od-edit-shell .od-edit-card{display:block}.od-edit-shell>.media-heart{position:absolute;inset:8px 8px auto auto;width:44px;height:44px;background:var(--pearl);color:var(--ink);border:1px solid var(--edge)}.od-edit-shell>.media-heart[aria-pressed=true]{color:#fff;background:var(--primary)}
+@media(max-width:767px){.od-edits .od-edit-shell:first-child{grid-column:1/-1}}
+.od-stats{display:grid;grid-template-columns:repeat(4,1fr);background:var(--surface);border:1px solid var(--edge);border-radius:22px;box-shadow:var(--jewel-shadow);margin-block:16px;padding:12px 4px}
+.od-stats a{display:grid;place-items:center;gap:2px;color:var(--ink);text-decoration:none;border-inline-end:1px solid var(--edge)}.od-stats a:last-child{border:0}.od-stats b{font:italic 1.8rem Georgia,serif}.od-stats span{font-size:clamp(10px,1.1vw,14px)}
+@media(min-width:1000px){.od-opening{display:grid;grid-template-columns:36% minmax(0,1fr);align-items:center;width:min(94%,1480px);margin:24px auto}.od-opening #travel-map{width:100%;min-width:0}.od-opening #map-results{grid-column:1/-1}.od-opening #map-results[hidden]{display:none}.od-opening .od-hero.wrap{grid-template-columns:1fr;gap:18px;margin:0;padding:20px 0;width:96%}.od-opening .od-portrait{max-width:400px;border-radius:18px 68px 18px 18px}.od-opening .od-portrait img{height:140px}.od-opening .map-utility{margin-bottom:0}}
+@media(min-width:1000px){#app .od-opening .od-hero{display:flex;flex-direction:column;align-items:flex-start;gap:20px}.od-hero .od-portrait{width:min(100%,370px)}#app .od-hero .pearl-brand img{width:min(100%,260px)}}
+#app .site-header .header-inner button.language-toggle{color:#164d55!important;text-shadow:none!important}
+@media(min-width:768px){.od-opening .map-heading h2{font-size:clamp(26px,3vw,42px)}}
