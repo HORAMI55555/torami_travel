@@ -1,5 +1,5 @@
 /* Atlas display rules. Values on the map and on the country card use the same record. */
-window.TORAMI_ATLAS = function({all,by,t,esc,photo,href,validURL,compactCount,visitedIds}){
+window.TORAMI_ATLAS = function({paintTextures,all,by,t,esc,photo,href,validURL,compactCount,visitedIds}){
   const data=window.TORAMI_ATLAS_RATINGS;
   const pdf='https://www.tourism.gov.in/static/uploads/2026/09/a1ff37713ad3922f69778dca13aa65ab.pdf';
   const colors=['#157bcb', '#24ccd1', '#68dbad', '#f0bf63', '#df85aa'];
@@ -91,8 +91,9 @@ window.TORAMI_ATLAS = function({all,by,t,esc,photo,href,validURL,compactCount,vi
     document.addEventListener('click',e=>{if(!more.hidden&&!e.target.closest('.map-switcher'))closeMenu()});
     document.addEventListener('keydown',e=>{if(e.key==='Escape'&&more.contains(document.activeElement)){closeMenu();toggle.focus()}});
     function choose(key){
-      mode=key;map.dataset.theme=key;
+      const initial=!map.dataset.theme;mode=key;map.dataset.theme=key;
       const scale=scales[key],collection=collections.find(c=>c.key===key);
+      if(scale)for(const image of map.querySelectorAll('image[data-texture]:not([href])'))image.setAttribute('href',image.dataset.texture);
       const reader=readers[key];records=new Map();
       if(reader)for(const d of all){const record=reader(d);if(record)records.set(d.id,record)}
       const list=reader?all.filter(d=>records.has(d.id)):collection?selectedDestinations(key):all;
@@ -110,6 +111,11 @@ window.TORAMI_ATLAS = function({all,by,t,esc,photo,href,validURL,compactCount,vi
       }
       map.classList.toggle('rated-map',!!scale);
       map.classList.toggle('mood-map',!!collection&&!scale);
+      if(!initial||key!=='all')paintTextures(map,(country,face)=>{
+        if(scale)return ['atlas-tone-'+(records.get(country.dataset.mapCountry)?.level||6)];
+        if(face.classList.contains('gem-pin'))return null;
+        return ['atlas-base-image',collection&&!ids.has(country.dataset.mapCountry)?.55:1];
+      });
       heading.hidden=key==='all';
       heading.innerHTML=scale?legend(key):collection?`<h3>${collection.title}</h3><p>${collection.caption}</p>`:'';
       const label=primary.find(p=>p[0]===key)?.[1]||collection?.title;
@@ -122,8 +128,10 @@ window.TORAMI_ATLAS = function({all,by,t,esc,photo,href,validURL,compactCount,vi
       }
       if(key==="budget")heading.insertAdjacentHTML("beforeend",window.TORAMI_MONEY.selector());
       if(scale)list.sort((a,b)=>(key==='budget'||key==='safety')?records.get(a.id).value-records.get(b.id).value:records.get(b.id).level-records.get(a.id).level);
-      const links=list.map(d=>`<a class="atlas-postcard" href="${href(d)}">${photo(d)}<span><strong>${esc(d.en)}</strong><small>${esc(t(d.ja,d.region))}</small>${reader?`<small>Lv.${records.get(d.id).level} · ${esc(records.get(d.id).detail)}</small>`:''}</span></a>`).join('');
-      results.innerHTML=scale?`<details><summary>${t('データのある旅先を見る','Explore destinations with data')} (${list.length})</summary><div class="atlas-postcards">${links}</div></details>`:`<div class="atlas-postcards">${links}</div>`;
+      const links=()=>list.map(d=>`<a class="atlas-postcard" href="${href(d)}">${photo(d)}<span><strong>${esc(d.en)}</strong><small>${esc(t(d.ja,d.region))}</small>${reader?`<small>Lv.${records.get(d.id).level} · ${esc(records.get(d.id).detail)}</small>`:''}</span></a>`).join('');
+      results.innerHTML=scale?`<details><summary>${t('データのある旅先を見る','Explore destinations with data')} (${list.length})</summary><div class="atlas-postcards"></div></details>`:`<div class="atlas-postcards">${links()}</div>`;
+      const details=results.querySelector('details');
+      if(details)details.ontoggle=()=>{if(details.open){details.lastElementChild.innerHTML=links();details.ontoggle=null}};
     }
     for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{
       const fromMenu=more.contains(b);choose(b.dataset.mode);if(fromMenu)toggle.focus({preventScroll:true});

@@ -1,7 +1,15 @@
-(()=>{'use strict';
-const D=window.TORAMI_DATA,all=D.destinations,Q=new URLSearchParams(location.search),page=document.body.dataset.page||'home',root=document.getElementById('app'),SSR=!!window.TORAMI_SSR;
+(async()=>{'use strict';
+if(!window.TORAMI_SSR && document.body.dataset.page==='contact'){
+ const context=new URLSearchParams(location.search);
+ const modules=[];
+ if(context.has('country')||context.has('review')) modules.push(import(new URL('data/content.js?v=21',document.baseURI)));
+ if(context.has('review')) modules.push(import(new URL('data/travel-reviews.js?v=18',document.baseURI)));
+ if(modules.length) await Promise.all(modules);
+}
+const D=window.TORAMI_DATA||{destinations:[],diaries:[]},all=D.destinations,Q=new URLSearchParams(location.search),page=document.body.dataset.page||'home',root=document.getElementById('app'),SSR=!!window.TORAMI_SSR;
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const by=id=>{const direct=all.find(d=>[d.id,d.code].includes(id));if(direct)return direct;if(typeof id!=='string'||!id.includes('~'))return;const [parent,cid]=id.split('~');const d=all.find(x=>x.id===parent),c=d?.cities?.find(x=>(x.id||x.name)===cid);return c?{...d,...c,id,parentId:parent,en:c.nameEn||c.name,ja:c.nameJa||c.name,image:c.image||d.image,isCity:true}:undefined},asset=x=>'assets/img/'+x,href=d=>d.isCity?'city.html?country='+encodeURIComponent(d.parentId)+'&city='+encodeURIComponent(d.id.split('~')[1]):'countries/'+d.id+'.html';
+const destinationIndex=new Map(all.flatMap(d=>[[d.id,d],[d.code,d]]));
+const by=id=>{const direct=destinationIndex.get(id);if(direct)return direct;if(typeof id!=='string'||!id.includes('~'))return;const [parent,cid]=id.split('~');const d=all.find(x=>x.id===parent),c=d?.cities?.find(x=>(x.id||x.name)===cid);return c?{...d,...c,id,parentId:parent,en:c.nameEn||c.name,ja:c.nameJa||c.name,image:c.image||d.image,isCity:true}:undefined},asset=x=>'assets/img/'+x,href=d=>d.isCity?'city.html?country='+encodeURIComponent(d.parentId)+'&city='+encodeURIComponent(d.id.split('~')[1]):'countries/'+d.id+'.html';
 const validURL=u=>{try{return ['https:','http:'].includes(new URL(u).protocol)?u:''}catch{return ''}};
 const safePhoto=u=>typeof u==='string'&&(/^(assets\/img\/|https:\/\/)/.test(u))&&!u.includes('..')?u:'';
 const themes=[['beach','Beach & Resort','海とリゾート'],['city','City Wanderlust','街歩き'],['nature','Nature & Escape','自然と絶景'],['romance','Romantic Places','ロマンチック'],['history','Across the Centuries','歴史をたどる'],['winter','Winter Magic','冬の旅'],['design','Design & Discovery','デザイン']];
@@ -10,7 +18,7 @@ const ratingNames={overall:'おすすめ度',scenery:'景色',food:'ごはん',v
 const englishRatings={overall:'Overall',scenery:'Scenery',food:'Food',value:'Value for money',solo:'Solo travel',return:'Would revisit',city:'Cityscape',nature:'Nature',hidden:'Hidden gems',resort:'Resorts'};
 const rankOptions={dailyCost:'旅費が手頃な順',arrivals:'国際観光客到着数',...ratingNames};
 const nav=[['home','Home','ホーム','index.html'],['destinations','Explore','旅先を探す','destinations.html'],['discover','Discover','旅を楽しむ','discover.html'],['mytrip','My Trip','マイ旅','my-trip.html'],['diary','Journal','旅の記録','diary.html'],['boutique','Boutique','ショップ','boutique.html']];
-const globe='<img class="brand-globe" src="assets/torami-crystal/icons/favicon-512.png" alt="" width="36" height="36">';
+const globe='<img class="brand-globe" src="assets/torami-crystal/icons/globe-72.webp" srcset="assets/torami-crystal/icons/globe-72.webp 2x, assets/torami-crystal/icons/globe-108.webp 3x" decoding="async" alt="" width="36" height="36">';
 let favorites=[];try{const v=JSON.parse(localStorage.getItem('torami-saved')||'[]');favorites=Array.isArray(v)?v:[]}catch{}
 let lastResult=null,lastTrigger=null;const track=(event,id='')=>{if(location.hostname==='horami55555.github.io')try{window.goatcounter?.count({path:'torami-'+event+(id?'-'+id:''),title:event,event:true})}catch{}};
 const btn=(label,url,soft=false)=>`<a class="button ${soft?'soft':''}" href="${esc(url)}">${label}<span aria-hidden="true">↗</span></a>`;
@@ -18,36 +26,286 @@ const head=(en,ja,copy='')=>`<header class="page-intro wrap"><p class="eyebrow">
 const title=(en,ja,link='')=>`<div class="section-heading"><div><p class="eyebrow">${en}</p><h2>${ja}</h2></div>${link?`<a class="text-link" href="${link}">すべて見る ↗</a>`:''}</div>`;
 function header(){return `<a class="skip-link" href="${esc(location.pathname+location.search)}#main">本文へ</a><header class="site-header"><div class="header-inner">${!['country','city','travel-planner','jewel-planner'].includes(page)?'':`<a class="nav-back" href="${page==='country'||page==='rankings'||page==='compare'?'destinations.html':['jewel-planner','travel-planner'].includes(page)?'boutique.html':'index.html'}" aria-label="${F.t('前のページへ','Go back')}" title="${F.t('戻る','Back')}">‹</a>`}<a class="brand" href="index.html" aria-label="TORAMI TRAVEL ホーム">${globe}<span>TORAMI TRAVEL</span></a><a class="nav-search" href="destinations.html#directory-form" aria-label="${F.t('旅先を検索','Search destinations')}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 5 5"/></svg></a><button class="menu-toggle" id="menu-toggle" aria-expanded="false" aria-controls="site-nav" aria-label="メニューを開く"><span></span><span></span><span></span></button><button class="language-toggle" id="language-toggle" type="button" aria-label="Switch to English">EN</button><nav class="site-nav" id="site-nav" aria-label="メインメニュー">${nav.map(([p,en,ja,url])=>`<a class="${p==='boutique'?'boutique-nav':''}" href="${url}" ${(p===page||p==='boutique'&&['travel-planner','jewel-planner'].includes(page))?'aria-current="page"':''}><span>${F.t(ja,en)}</span></a>`).join('')}<a class="nav-reviews" href="reviews.html" ${page==='reviews'?'aria-current="page"':''}>${F.t('宿・体験','Reviews')}</a><a href="contact.html" ${page==='contact'?'aria-current="page"':''}>${F.t('お問い合わせ','Contact')}</a></nav></div></header>`;}
 function footer(){return `<footer class="site-footer wrap"><div class="footer-top"><div><a class="footer-brand" href="index.html">${globe}TORAMI TRAVEL</a><p>${F.t('次の旅に恋する場所。','Find a place to fall in love with.')}</p></div><nav aria-label="フッター">${nav.slice(1).map(([,en,ja,u])=>`<a href="${u}">${F.t(ja,en)}</a>`).join('')}<a href="about.html">${F.t('TORAMIについて','About TORAMI')}</a><a href="insights.html">TORAMI INSIGHTS</a><a href="contact.html">${F.t('お問い合わせ','Contact')}</a><a href="https://horami55555.github.io/photomi_gallery/${F.t('ja','en')}/">PHOTOMI GALLERY ↗</a><a href="https://horami55555.github.io/horami_cinema/index.html?lang=${F.t('ja','en')}">HORAMI CINEMA ↗</a><a href="mailto:${email}">${email}</a><a href="privacy.html">${F.t('プライバシー','Privacy')}</a><a href="disclaimer.html">${F.t('免責事項','Disclaimer')}</a></nav></div><div class="footer-bottom"><span>© ${new Date().getFullYear()} TORAMI TRAVEL</span><a class="instagram-pill" href="${profile}" data-action="instagram_click/profile" target="_blank" rel="noopener noreferrer">Instagram ↗</a></div></footer>`;}
+// Intrinsic sizes refer to the untouched source artwork.
+const imageVariants = new Map(Object.entries({
+ "countries/al.webp": ["albania", 3072, 3072],
+ "countries/ad.webp": ["andorra", 3072, 3072],
+ "countries/at.webp": ["austria", 3072, 3072],
+ "countries/by.webp": ["belarus", 3072, 3072],
+ "countries/be.webp": ["belgium", 3072, 3072],
+ "countries/ba.webp": ["bosnia-and-herzegovina", 3072, 3072],
+ "countries/bg.webp": ["bulgaria", 3072, 3072],
+ "countries/hr.webp": ["croatia", 3072, 3072],
+ "countries/cz.webp": ["czechia", 3072, 3072],
+ "countries/dk.webp": ["denmark", 3072, 3072],
+ "countries/ee.webp": ["estonia", 3072, 3072],
+ "countries/fi.webp": ["finland", 3072, 3072],
+ "countries/fr.webp": ["france", 3072, 3072],
+ "countries/de.webp": ["germany", 3072, 3072],
+ "countries/gr.webp": ["greece", 3072, 3072],
+ "countries/va.webp": ["vatican-city", 3072, 3072],
+ "countries/hu.webp": ["hungary", 3072, 3072],
+ "countries/is.webp": ["iceland", 3072, 3072],
+ "countries/ie.webp": ["ireland", 3072, 3072],
+ "countries/it.webp": ["italy", 3072, 3072],
+ "countries/lv.webp": ["latvia", 3072, 3072],
+ "countries/li.webp": ["liechtenstein", 3072, 3072],
+ "countries/lt.webp": ["lithuania", 3072, 3072],
+ "countries/lu.webp": ["luxembourg", 3072, 3072],
+ "countries/mt.webp": ["malta", 3072, 3072],
+ "countries/md.webp": ["moldova", 3072, 3072],
+ "countries/mc.webp": ["monaco", 3072, 3072],
+ "countries/me.webp": ["montenegro", 3072, 3072],
+ "countries/nl.webp": ["netherlands", 3072, 3072],
+ "countries/mk.webp": ["north-macedonia", 3072, 3072],
+ "countries/no.webp": ["norway", 3072, 3072],
+ "countries/pl.webp": ["poland", 3072, 3072],
+ "countries/pt.webp": ["portugal", 3072, 3072],
+ "countries/ro.webp": ["romania", 3072, 3072],
+ "countries/ru.webp": ["russia", 3072, 3072],
+ "countries/sm.webp": ["san-marino", 3072, 3072],
+ "countries/rs.webp": ["serbia", 3072, 3072],
+ "countries/sk.webp": ["slovakia", 3072, 3072],
+ "countries/si.webp": ["slovenia", 3072, 3072],
+ "countries/es.webp": ["spain", 3072, 3072],
+ "countries/se.webp": ["sweden", 3072, 3072],
+ "countries/ch.webp": ["switzerland", 3072, 3072],
+ "countries/ua.webp": ["ukraine", 3072, 3072],
+ "countries/gb.webp": ["united-kingdom", 3072, 3072],
+ "countries/af.webp": ["afghanistan", 3072, 3072],
+ "countries/am.webp": ["armenia", 3072, 3072],
+ "countries/az.webp": ["azerbaijan", 3072, 3072],
+ "countries/bh.webp": ["bahrain", 3072, 3072],
+ "countries/bd.webp": ["bangladesh", 3072, 3072],
+ "countries/bt.webp": ["bhutan", 3072, 3072],
+ "countries/bn.webp": ["brunei", 3072, 3072],
+ "countries/kh.webp": ["cambodia", 3072, 3072],
+ "countries/cn.webp": ["china", 3072, 3072],
+ "countries/cy.webp": ["cyprus", 3072, 3072],
+ "countries/ge.webp": ["georgia", 3072, 3072],
+ "countries/in.webp": ["india", 3072, 3072],
+ "countries/id.webp": ["indonesia", 3072, 3072],
+ "countries/ir.webp": ["iran", 3072, 3072],
+ "countries/iq.webp": ["iraq", 3072, 3072],
+ "countries/il.webp": ["israel", 3072, 3072],
+ "countries/jp.webp": ["japan", 3072, 3072],
+ "countries/jo.webp": ["jordan", 3072, 3072],
+ "countries/kz.webp": ["kazakhstan", 3072, 3072],
+ "countries/kw.webp": ["kuwait", 3072, 3072],
+ "countries/kg.webp": ["kyrgyzstan", 3072, 3072],
+ "countries/la.webp": ["laos", 3072, 3072],
+ "countries/lb.webp": ["lebanon", 3072, 3072],
+ "countries/my.webp": ["malaysia", 3072, 3072],
+ "countries/mv.webp": ["maldives", 3072, 3072],
+ "countries/mn.webp": ["mongolia", 3072, 3072],
+ "countries/mm.webp": ["myanmar", 3072, 3072],
+ "countries/np.webp": ["nepal", 3072, 3072],
+ "countries/kp.webp": ["north-korea", 3072, 3072],
+ "countries/om.webp": ["oman", 3072, 3072],
+ "countries/pk.webp": ["pakistan", 3072, 3072],
+ "countries/ps.webp": ["palestine", 3072, 3072],
+ "countries/ph.webp": ["philippines", 3072, 3072],
+ "countries/qa.webp": ["qatar", 3072, 3072],
+ "countries/sa.webp": ["saudi-arabia", 3072, 3072],
+ "countries/sg.webp": ["singapore", 3072, 3072],
+ "countries/kr.webp": ["south-korea", 3072, 3072],
+ "countries/lk.webp": ["sri-lanka", 3072, 3072],
+ "countries/sy.webp": ["syria", 3072, 3072],
+ "countries/tj.webp": ["tajikistan", 3072, 3072],
+ "countries/th.webp": ["thailand", 3072, 3072],
+ "countries/tl.webp": ["timor-leste", 3072, 3072],
+ "countries/tr.webp": ["turkey", 3072, 3072],
+ "countries/tm.webp": ["turkmenistan", 3072, 3072],
+ "countries/ae.webp": ["uae", 3072, 3072],
+ "countries/uz.webp": ["uzbekistan", 3072, 3072],
+ "countries/vn.webp": ["vietnam", 3072, 3072],
+ "countries/ye.webp": ["yemen", 3072, 3072],
+ "countries/dz.webp": ["algeria", 3072, 3072],
+ "countries/ao.webp": ["angola", 3072, 3072],
+ "countries/bj.webp": ["benin", 3072, 3072],
+ "countries/bw.webp": ["botswana", 3072, 3072],
+ "countries/bf.webp": ["burkina-faso", 3072, 3072],
+ "countries/bi.webp": ["burundi", 3072, 3072],
+ "countries/cv.webp": ["cape-verde", 3072, 3072],
+ "countries/cm.webp": ["cameroon", 3072, 3072],
+ "countries/cf.webp": ["central-african-republic", 3072, 3072],
+ "countries/td.webp": ["chad", 3072, 3072],
+ "countries/km.webp": ["comoros", 3072, 3072],
+ "countries/cg.webp": ["republic-of-the-congo", 3072, 3072],
+ "countries/cd.webp": ["democratic-republic-of-the-congo", 3072, 3072],
+ "countries/ci.webp": ["cote-divoire", 3072, 3072],
+ "countries/dj.webp": ["djibouti", 3072, 3072],
+ "countries/eg.webp": ["egypt", 3072, 3072],
+ "countries/gq.webp": ["equatorial-guinea", 3072, 3072],
+ "countries/er.webp": ["eritrea", 3072, 3072],
+ "countries/sz.webp": ["eswatini", 3072, 3072],
+ "countries/et.webp": ["ethiopia", 3072, 3072],
+ "countries/ga.webp": ["gabon", 3072, 3072],
+ "countries/gm.webp": ["gambia", 3072, 3072],
+ "countries/gh.webp": ["ghana", 3072, 3072],
+ "countries/gn.webp": ["guinea", 3072, 3072],
+ "countries/gw.webp": ["guinea-bissau", 3072, 3072],
+ "countries/ke.webp": ["kenya", 3072, 3072],
+ "countries/ls.webp": ["lesotho", 3072, 3072],
+ "countries/lr.webp": ["liberia", 3072, 3072],
+ "countries/ly.webp": ["libya", 3072, 3072],
+ "countries/mg.webp": ["madagascar", 3072, 3072],
+ "countries/mw.webp": ["malawi", 3072, 3072],
+ "countries/ml.webp": ["mali", 3072, 3072],
+ "countries/mr.webp": ["mauritania", 3072, 3072],
+ "countries/mu.webp": ["mauritius", 3072, 3072],
+ "countries/ma.webp": ["morocco", 3072, 3072],
+ "countries/mz.webp": ["mozambique", 3072, 3072],
+ "countries/na.webp": ["namibia", 3072, 3072],
+ "countries/ne.webp": ["niger", 3072, 3072],
+ "countries/ng.webp": ["nigeria", 3072, 3072],
+ "countries/rw.webp": ["rwanda", 3072, 3072],
+ "countries/st.webp": ["sao-tome-and-principe", 3072, 3072],
+ "countries/sn.webp": ["senegal", 3072, 3072],
+ "countries/sc.webp": ["seychelles", 3072, 3072],
+ "countries/sl.webp": ["sierra-leone", 3072, 3072],
+ "countries/so.webp": ["somalia", 3072, 3072],
+ "countries/za.webp": ["south-africa", 3072, 3072],
+ "countries/ss.webp": ["south-sudan", 3072, 3072],
+ "countries/sd.webp": ["sudan", 3072, 3072],
+ "countries/tz.webp": ["tanzania", 3072, 3072],
+ "countries/tg.webp": ["togo", 3072, 3072],
+ "countries/tn.webp": ["tunisia", 3072, 3072],
+ "countries/ug.webp": ["uganda", 3072, 3072],
+ "countries/zm.webp": ["zambia", 3072, 3072],
+ "countries/zw.webp": ["zimbabwe", 3072, 3072],
+ "countries/ag.webp": ["antigua-and-barbuda", 3072, 3072],
+ "countries/ar.webp": ["argentina", 3072, 3072],
+ "countries/bs.webp": ["bahamas", 3072, 3072],
+ "countries/bb.webp": ["barbados", 3072, 3072],
+ "countries/bz.webp": ["belize", 3072, 3072],
+ "countries/bo.webp": ["bolivia", 3072, 3072],
+ "countries/br.webp": ["brazil", 3072, 3072],
+ "countries/ca.webp": ["canada", 3072, 3072],
+ "countries/cl.webp": ["chile", 3072, 3072],
+ "countries/co.webp": ["colombia", 3072, 3072],
+ "countries/cr.webp": ["costa-rica", 3072, 3072],
+ "countries/cu.webp": ["cuba", 3072, 3072],
+ "countries/dm.webp": ["dominica", 3072, 3072],
+ "countries/do.webp": ["dominican-republic", 3072, 3072],
+ "countries/ec.webp": ["ecuador", 3072, 3072],
+ "countries/sv.webp": ["el-salvador", 3072, 3072],
+ "countries/gd.webp": ["grenada", 3072, 3072],
+ "countries/gt.webp": ["guatemala", 3072, 3072],
+ "countries/gy.webp": ["guyana", 3072, 3072],
+ "countries/ht.webp": ["haiti", 3072, 3072],
+ "countries/hn.webp": ["honduras", 3072, 3072],
+ "countries/jm.webp": ["jamaica", 3072, 3072],
+ "countries/mx.webp": ["mexico", 3072, 3072],
+ "countries/ni.webp": ["nicaragua", 3072, 3072],
+ "countries/pa.webp": ["panama", 3072, 3072],
+ "countries/py.webp": ["paraguay", 3072, 3072],
+ "countries/pe.webp": ["peru", 3072, 3072],
+ "countries/kn.webp": ["saint-kitts-and-nevis", 3072, 3072],
+ "countries/lc.webp": ["saint-lucia", 3072, 3072],
+ "countries/vc.webp": ["saint-vincent-and-the-grenadines", 3072, 3072],
+ "countries/sr.webp": ["suriname", 3072, 3072],
+ "countries/tt.webp": ["trinidad-and-tobago", 3072, 3072],
+ "countries/us.webp": ["usa", 3072, 3072],
+ "countries/uy.webp": ["uruguay", 3072, 3072],
+ "countries/ve.webp": ["venezuela", 3072, 3072],
+ "countries/au.webp": ["australia", 3072, 3072],
+ "countries/fj.webp": ["fiji", 3072, 3072],
+ "countries/ki.webp": ["kiribati", 3072, 3072],
+ "countries/mh.webp": ["marshall-islands", 3072, 3072],
+ "countries/fm.webp": ["micronesia", 3072, 3072],
+ "countries/nr.webp": ["nauru", 3072, 3072],
+ "countries/nz.webp": ["new-zealand", 3072, 3072],
+ "countries/pw.webp": ["palau", 3072, 3072],
+ "countries/pg.webp": ["papua-new-guinea", 3072, 3072],
+ "countries/ws.webp": ["samoa", 3072, 3072],
+ "countries/sb.webp": ["solomon-islands", 3072, 3072],
+ "countries/to.webp": ["tonga", 3072, 3072],
+ "countries/tv.webp": ["tuvalu", 3072, 3072],
+ "countries/vu.webp": ["vanuatu", 3072, 3072],
+ "dest-hong-kong.jpg": ["hong-kong", 900, 675],
+ "dest-taiwan.jpg": ["taiwan", 900, 675],
+ "cancun/shore.webp": ["cancun-shore", 1080, 1616],
+ "cancun/caribbean.webp": ["cancun-caribbean", 1026, 1536],
+ "cancun/stairs.webp": ["cancun-stairs", 1080, 1616],
+ "cancun/terrace.webp": ["cancun-terrace", 1080, 1616],
+ "cancun/rainbow.webp": ["cancun-rainbow", 1080, 1616],
+ "los-angeles/8.webp": ["los-angeles-8", 1152, 1536],
+ "los-angeles/6.webp": ["los-angeles-6", 1152, 1536],
+ "los-angeles/4.webp": ["los-angeles-4", 1080, 1616],
+ "los-angeles/2.webp": ["los-angeles-2", 1616, 1080],
+ "los-angeles/7.webp": ["los-angeles-7", 1536, 1152],
+ "los-angeles/9.webp": ["los-angeles-9", 1152, 1536],
+ "los-angeles/5.webp": ["los-angeles-5", 1152, 1536],
+ "los-angeles/3.webp": ["los-angeles-3", 1616, 1080],
+ "los-angeles/1.webp": ["los-angeles-1", 1616, 1080]
+}));
+function imageAttrs(src, detail=false) {
+ const entry=imageVariants.get(src.replace(/^assets\/img\//,''));
+ if(!entry)return 'src="'+esc(src)+'" decoding="async"';
+ const [id,w,h]=entry;
+ const widths=[...new Set((detail?[480,720,960,1440]:[480,720]).map(n=>Math.min(n,w)))];
+ const file=n=>'assets/img/covers-'+n+'/'+id+'.webp';
+ const candidates=widths.map(n=>file(n)+' '+n+'w').join(', ');
+ const sizes=detail?'(max-width:760px) 92vw, 640px':'(max-width:767px) 45vw, 320px';
+ return `src="${file(widths[0])}" srcset="${candidates}" sizes="${sizes}" width="${w}" height="${h}" decoding="async"`;
+}
 function photo(d,cls='',eager=false){
- const cover=all.find(x=>x.image===d.image);
- const isPhoto=cover?.imageType==='photo',wide=isPhoto?900:3072;
- const set=cover?`srcset="assets/img/covers-480/${esc(cover.id)}.webp 480w, ${esc(asset(d.image))} ${wide}w" sizes="${eager?'(max-width: 760px) 92vw, 460px':'(max-width: 767px) 45vw, 320px'}"`:'';
- return `<img class="country-photo ${cls}" src="${esc(asset(d.image))}" ${set} alt="${esc(F.t(d.ja,d.en))}" width="${wide}" height="${isPhoto?675:3072}" loading="${eager?'eager':'lazy'}" decoding="async">`;
+ return `<img class="country-photo ${cls}" ${imageAttrs(asset(d.image),eager)} alt="${esc(F.t(d.ja,d.en))}" loading="${eager?'eager':'lazy'}">`;
 }
 function heart(d){return `<button class="heart ${favorites.includes(d.id)?'saved':''}" data-save="${d.id}" aria-label="${esc(d.ja)}を保存" aria-pressed="${favorites.includes(d.id)}">${favorites.includes(d.id)?'♥':'♡'}</button>`;}
 function card(d){return `<article class="destination-card"><div class="card-visual"><a href="${href(d)}">${photo(d)}<span class="image-glint" aria-hidden="true">✧</span></a>${heart(d)}${d.visited?'<span class="visited-badge">✦ Visited</span>':''}</div><div class="card-copy"><p class="eyebrow">${d.region}</p><h3><a href="${href(d)}">${esc(d.en)}</a></h3><p>${esc(d.ja)}</p><a class="text-link" href="${href(d)}">この旅先を見る <span>↗</span></a><button class="text-button" data-compare-add="${d.id}">Compare ＋</button></div></article>`;}
 function empty(en,ja,link=''){return `<div class="empty-state glass"><span aria-hidden="true">✧</span><h3>${en}</h3><p>${ja}</p>${link?btn('旅先を探す',link,true):''}</div>`;}
+// Paint each aligned texture once. The original paths still own borders, focus and hit testing.
+function textureLayer(groups){
+ return '<g class="texture-layer" aria-hidden="true" pointer-events="none">'+
+  [...groups].map(([key,group],i)=>{
+   const clip='atlas-texture-clip-'+i;
+   const refs=group.ids.map(id=>`<use href="#${id}" clip-rule="evenodd"/>`).join('');
+   return `<defs><clipPath id="${clip}">${refs}</clipPath></defs><g clip-path="url(#${clip})" opacity="${group.opacity}"><use href="#${group.image}"/></g>`;
+  }).join('')+'</g>';
+}
+function paintTextures(view, textureFor){
+ const svg=view.querySelector('svg.jewel-world');
+ if(!svg)return;
+ const groups=new Map();
+ for(const country of svg.querySelectorAll('g.gem-country,g.gem-land,g.pass-country')){
+  const face=country.querySelector('.gem-face');
+  const style=textureFor(country,face);
+  if(!style){country.removeAttribute('data-shared-fill');continue}
+  country.setAttribute('data-shared-fill','');
+  const [image,opacity=1]=style,key=image+'/'+opacity;
+  if(!groups.has(key))groups.set(key,{image,opacity,ids:[]});
+  groups.get(key).ids.push(face.getAttribute('href').slice(1));
+ }
+ const old=svg.querySelector('.texture-layer');
+ if(old)old.outerHTML=textureLayer(groups);
+ else svg.querySelector('defs').insertAdjacentHTML('afterend',textureLayer(groups));
+}
 function crystalMap(readOnly=false){
   const title=F.t('国を選べる宝石の世界地図','Interactive crystal world map');
+  const primary=[];
   const countries=(window.TORAMI_JEWEL_COUNTRIES||[]).map(shape=>{
     const d=by(shape.code);
     const id='jewel-'+shape.code;
     const point=shape.point;
+    if(!point && page==='home')primary.push(id);
+    const shared=!point&&page==='home'?'data-shared-fill':'';
     const face=point
       ? `<circle id="${id}" cx="${point[0]}" cy="${point[1]}" r="1.12"/>`
       : `<path id="${id}" fill-rule="evenodd" d="${shape.d}"/>`;
     const layers=`<defs>${face}</defs><use href="#${id}" class="gem-face ${point?'gem-pin':''}"/><use href="#${id}" class="gem-rim"/><use href="#${id}" class="gem-light"/>`;
-    if(!d)return `<g class="gem-land" aria-hidden="true">${layers}</g>`;
+    if(!d)return `<g class="gem-land" ${shared} aria-hidden="true">${layers}</g>`;
     if(readOnly)return `<g class="pass-country" data-pass-id="${d.id}">${layers}</g>`;
     const name=esc(F.t(d.ja,d.en));
-    return `<g class="gem-country" data-map-country="${d.id}" tabindex="0" role="button" aria-haspopup="dialog" aria-label="${name}"><title>${name}</title>${layers}</g>`;
+    return `<g class="gem-country" ${shared} data-map-country="${d.id}" tabindex="0" role="button" aria-haspopup="dialog" aria-label="${name}"><title>${name}</title>${layers}</g>`;
   }).join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" class="jewel-world" viewBox="8 94 978 584" role="group" aria-label="${title}"><defs>
-    ${[1,2,3,4,5,6].map(i=>`<pattern id="jewel-tone-${i}" width="1000" height="750" patternUnits="userSpaceOnUse"><image href="assets/img/crystal-${i}.webp" x="0" y="90" width="1000" height="591" preserveAspectRatio="none"/></pattern>`).join('')}
+    ${[1,2,3,4,5,6].map(i=>`<pattern id="jewel-tone-${i}" width="1000" height="750" patternUnits="userSpaceOnUse"><image id="atlas-tone-${i}" ${page==='home'?'data-texture':'href'}="assets/img/crystal-${i}.webp" x="0" y="90" width="1000" height="591" preserveAspectRatio="none"/></pattern>`).join('')}
     ${readOnly?`<pattern id="pass-visited" width="1000" height="750" patternUnits="userSpaceOnUse"><image href="assets/img/collection/purple.webp" x="0" y="90" width="1000" height="591" preserveAspectRatio="none"/></pattern>`:''}
-    <pattern id="gem-art" x="0" y="0" width="1000" height="750" patternUnits="userSpaceOnUse" patternContentUnits="userSpaceOnUse"><image href="assets/img/world-map-jewels.webp" x="0" y="90" width="1000" height="591" preserveAspectRatio="none"/></pattern>
+    <pattern id="gem-art" x="0" y="0" width="1000" height="750" patternUnits="userSpaceOnUse" patternContentUnits="userSpaceOnUse"><image id="atlas-base-image" href="assets/img/world-map-jewels.webp" x="0" y="90" width="1000" height="591" preserveAspectRatio="none"/></pattern>
     <linearGradient id="lit-stone" x2=".7" y2="1"><stop stop-color="#ffffff" stop-opacity=".84"/><stop offset=".33" stop-color="#b6ffe4" stop-opacity=".65"/><stop offset=".54" stop-color="#fff5bc" stop-opacity=".78"/><stop offset=".69" stop-color="#dcfff3" stop-opacity=".43"/><stop offset="1" stop-color="#66f9da" stop-opacity=".55"/></linearGradient>
-    </defs>${countries}</svg>`;
+    </defs>${primary.length?textureLayer(new Map([['base',{ids:primary,image:'atlas-base-image',opacity:1}]])):''}${countries}</svg>`;
 }
 function mapHeading(){return `<div class="atlas-heading"><h2>The Jewel Atlas</h2><small>${all.length} ${F.t('の国・地域','countries & regions')}</small></div>`;}
 function mapZoomControls(){return `<div class="gem-zoom-buttons" role="group" aria-label="${F.t('地図の倍率','Map zoom')}"><button type="button" id="gem-minus" aria-label="${F.t('地図を縮小','Zoom out')}" disabled>−</button><button type="button" id="gem-scale" aria-label="${F.t('地図を等倍に戻す','Reset zoom')}">100%</button><button type="button" id="gem-plus" aria-label="${F.t('地図を拡大','Zoom in')}">＋</button></div>`}
@@ -58,8 +316,8 @@ function homeStats(){
  const cells=[[all.filter(d=>d.visited).length,t('トラみの訪問国','Countries visited'),'destinations.html?collection=visited'],[reviews.filter(r=>r.kind==='hotel').length,t('宿泊記録','Stay records'),'reviews.html?reviewsView=guide&amp;reviewsKind=hotel'],[reviews.filter(r=>r.kind==='activity').length,t('体験の記録','Experiences'),'reviews.html?reviewsView=guide&amp;reviewsKind=activity'],[(window.TORAMI_ALBUMS||[]).filter(a=>a.published).reduce((n,a)=>n+a.photos.length,0),t('旅の写真','Journal photos'),'diary.html']];
  return `<nav class="od-stats wrap">${cells.map(([n,label,url])=>`<a href="${url}"><b>${n}</b><span>${label}</span></a>`).join('')}</nav>`;
 }
-function home(){return `<div class="od-opening">${odysseyHome()}${mapHero()}</div>${shortcuts()}<div class="wrap home-sections">${editorial()}
-<section class="home-diary">${title('POSTCARDS FROM TORAMI','旅の記憶を、ひとつずつ。','diary.html')}${D.diaries.filter(x=>x.published).length?`<div class="diary-grid">${D.diaries.filter(x=>x.published).slice(0,3).map(s=>{const album=(window.TORAMI_ALBUMS||[]).find(a=>a.id===s.id);return album?`<a class="home-album" href="diary.html?country=${esc(album.countryId)}&amp;city=${esc(album.cityKey)}"><img src="${esc(album.cover)}" alt="${esc(F.t(album.photos[0].alt,album.photos[0].altEn||album.cityEn))}" loading="lazy"><span><small>${album.photos.length} PHOTOS</small><strong>${esc(album.cityEn)}</strong><em>${esc(F.t(album.cityJa,by(album.countryId).en))} ↗</em></span></a>`:story(s)}).join('')}</div>`:`<a class="diary-invitation glass" href="diary.html"><span class="diary-monogram">T.</span><div><p class="eyebrow">THE PERSONAL ALBUM</p><h3>Some places stay with you.</h3><p>旅先で撮った写真と、そのときの気持ちを。<br>旅先で撮った写真を、少しずつまとめていきます。</p></div><span>↗</span></a>`}</section></div>`;}
+function home(){return `<div class="od-opening">${odysseyHome()}${mapHero()}</div>${shortcuts()}<div class="wrap home-sections">${editorial()}${homeDiary()}</div>`;}
+function homeDiary(){return `<section class="home-diary">${title('POSTCARDS FROM TORAMI','旅の記憶を、ひとつずつ。','diary.html')}${D.diaries.filter(x=>x.published).length?`<div class="diary-grid">${D.diaries.filter(x=>x.published).slice(0,3).map(s=>{const album=(window.TORAMI_ALBUMS||[]).find(a=>a.id===s.id);return album?`<a class="home-album" href="diary.html?country=${esc(album.countryId)}&amp;city=${esc(album.cityKey)}"><img ${imageAttrs(album.cover)} alt="${esc(F.t(album.photos[0].alt,album.photos[0].altEn||album.cityEn))}" loading="lazy"><span><small>${album.photos.length} PHOTOS</small><strong>${esc(album.cityEn)}</strong><em>${esc(F.t(album.cityJa,by(album.countryId).en))} ↗</em></span></a>`:story(s)}).join('')}</div>`:`<a class="diary-invitation glass" href="diary.html"><span class="diary-monogram">T.</span><div><p class="eyebrow">THE PERSONAL ALBUM</p><h3>Some places stay with you.</h3><p>旅先で撮った写真と、そのときの気持ちを。<br>旅先で撮った写真を、少しずつまとめていきます。</p></div><span>↗</span></a>`}</section>`;}
 function moodShelf(){
  const items=[['','すべて','All'],...themes.map(([id,en,ja])=>[id,ja,en])];
  return `<div class="mood-chips" aria-label="${F.t('テーマ','Themes')}">${items.map(([id,ja,en])=>`<button type="button" data-mood="${id}" aria-pressed="${(Q.get('theme')||'')===id}">${F.t(ja,en)}</button>`).join('')}</div>`;
@@ -116,13 +374,13 @@ function detail(){
  ${[pr.access,pr.clothing,pr.tips].some(Boolean)?`<dl class="guide-facts">${fact(t('アクセス','Getting there'),pr.access)}${fact(t('服装','What to wear'),pr.clothing)}${fact(t('旅のヒント','Travel tips'),pr.tips)}</dl>`:''}</section>
  ${window.TORAMI_REVIEW_GUIDE?.panel({view:'guide',countryId:d.id,lang:t('ja','en')})||''}
  ${climateTable(d)}
- ${journalPlaces(d)}${records.length?`<section class="guide-paper" id="country-diary"><header class="guide-heading"><div><p class="eyebrow">TORAMI’S PHOTO DIARY</p><h2>${t('旅先で撮った写真','Photographed on the journey')}</h2></div></header><div class="guide-albums">${records.map(a=>`<a href="${diaryURL}&amp;city=${encodeURIComponent(a.cityKey||a.cityId||'')}"><img src="${esc(a.cover||a.photos[0].src)}" alt="${esc(t(a.title,a.titleEn||a.title))}" loading="lazy"><span><small>${esc(visitDate(a))}</small><b>${esc(t(a.cityJa||a.cityId,a.cityEn||a.cityId))}</b>${a.photos.length}${t('枚を見る',' photos')} ↗</span></a>`).join('')}</div></section>`:''}
+ ${journalPlaces(d)}${records.length?`<section class="guide-paper" id="country-diary"><header class="guide-heading"><div><p class="eyebrow">TORAMI’S PHOTO DIARY</p><h2>${t('旅先で撮った写真','Photographed on the journey')}</h2></div></header><div class="guide-albums">${records.map(a=>`<a href="${diaryURL}&amp;city=${encodeURIComponent(a.cityKey||a.cityId||'')}"><img ${imageAttrs(a.cover||a.photos[0].src)} alt="${esc(t(a.title,a.titleEn||a.title))}" loading="lazy"><span><small>${esc(visitDate(a))}</small><b>${esc(t(a.cityJa||a.cityId,a.cityEn||a.cityId))}</b>${a.photos.length}${t('枚を見る',' photos')} ↗</span></a>`).join('')}</div></section>`:''}
 
  ${F.registeredCities().some(c=>c.countryId===d.id)?`<section class="guide-paper"><h2>${t('都市ガイド','City guides')}</h2><div class="guide-tags">${F.registeredCities().filter(c=>c.countryId===d.id).map(c=>`<a href="${esc(F.cityLink(c))}">${esc(t(c.ja,c.en))} →</a>`).join('')}</div></section>`:''}
  <div class="guide-secondary"><a class="text-link" href="contact.html?country=${encodeURIComponent(d.id)}">${t("この旅先について相談する","Discuss this destination")} ↗</a><button type="button" class="text-button" data-compare-add="${d.id}">${t('比較に追加','Add to compare')} ＋</button><button type="button" class="text-button" data-country-share="${d.id}">${t('この旅先をシェア','Share destination')} ↗</button><p class="share-status" role="status"></p></div>
  <section class="country-section"><div class="guide-heading"><div><p class="eyebrow">EXPLORE MORE</p><h2>${t('雰囲気の似た旅先','Similar destinations')}</h2></div></div><div class="destination-grid related-grid">${related(d).map(card).join('')}</div></section></article>`;
 }
-function gacha(){return `${head('Travel Gacha','行き先が決まらない日に。','気になるテーマを選んで、ひと回し。')}<div class="wrap page-body"><section class="gacha-layout"><div class="gacha-stage glass"><p class="eyebrow">YOUR NEXT ADVENTURE</p><div class="gacha-machine" id="gacha-machine"><img src="assets/img/gacha.webp" alt="旅のカプセルが詰まった宝石のガチャ" width="562" height="796"><div class="capsule-wheel" aria-hidden="true">${['JP','GR','FR','IS','IT','EG'].map((k,i)=>`<i style="--i:${i};background-image:url('${asset(by(k).image)}')"></i>`).join('')}</div><div class="capsule-drop" aria-hidden="true"><span>✧</span></div></div><button class="machine-spin" id="spin-button">${F.t("ガチャを回す","Draw a destination")}</button><p class="draw-status" id="draw-status" role="status">次は、どこへ行こう。</p></div><details class="gacha-controls glass"><summary>${F.t("抽選条件を選ぶ","Filter the draw")}</summary><label>旅の気分<select id="gacha-theme"><option value="">すべての気分</option>${themes.filter(x=>all.some(d=>d.tags.includes(x[0]))).map(([k,e,j])=>`<option value="${k}" ${Q.get('theme')===k?'selected':''}>${j}</option>`).join('')}</select></label><label>行きたいエリア<select id="gacha-region">${Object.entries(reg).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label><label>抽選する旅先<select id="gacha-collection"><option value="all">すべての国・地域</option><option value="visited">トラみちゃんの訪問先</option></select></label><p class="gacha-count" id="gacha-count"></p><div class="control-divider"></div><p>気分が決まらないときは…</p><a class="text-link" href="personality.html">Travel Personality ↗</a></details></section><section class="gacha-result" id="gacha-result" aria-live="polite"></section><section class="gacha-history glass"><h2>Recent journeys</h2><div id="gacha-history-list"></div></section></div>`;}
+function gacha(){return `${head('Travel Gacha','行き先が決まらない日に。','気になるテーマを選んで、ひと回し。')}<div class="wrap page-body"><section class="gacha-layout"><div class="gacha-stage glass"><p class="eyebrow">YOUR NEXT ADVENTURE</p><div class="gacha-machine" id="gacha-machine"><img src="assets/img/gacha.webp" alt="旅のカプセルが詰まった宝石のガチャ" width="562" height="796"><div class="capsule-wheel" aria-hidden="true">${['JP','GR','FR','IS','IT','EG'].map((k,i)=>`<i style="--i:${i};background-image:url('${'assets/img/covers-480/'+by(k).id+'.webp'}')"></i>`).join('')}</div><div class="capsule-drop" aria-hidden="true"><span>✧</span></div></div><button class="machine-spin" id="spin-button">${F.t("ガチャを回す","Draw a destination")}</button><p class="draw-status" id="draw-status" role="status">次は、どこへ行こう。</p></div><details class="gacha-controls glass"><summary>${F.t("抽選条件を選ぶ","Filter the draw")}</summary><label>旅の気分<select id="gacha-theme"><option value="">すべての気分</option>${themes.filter(x=>all.some(d=>d.tags.includes(x[0]))).map(([k,e,j])=>`<option value="${k}" ${Q.get('theme')===k?'selected':''}>${j}</option>`).join('')}</select></label><label>行きたいエリア<select id="gacha-region">${Object.entries(reg).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label><label>抽選する旅先<select id="gacha-collection"><option value="all">すべての国・地域</option><option value="visited">トラみちゃんの訪問先</option></select></label><p class="gacha-count" id="gacha-count"></p><div class="control-divider"></div><p>気分が決まらないときは…</p><a class="text-link" href="personality.html">Travel Personality ↗</a></details></section><section class="gacha-result" id="gacha-result" aria-live="polite"></section><section class="gacha-history glass"><h2>Recent journeys</h2><div id="gacha-history-list"></div></section></div>`;}
 const quizOptions=[['旅先で、いちばん心が動くのは？',['透き通る海','美しい街並み','壮大な自然','歴史を感じる場所']],['理想の休日の過ごし方は？',['波音を聞いてのんびり','カフェと路地を散歩','森や山で深呼吸','古い物語を探検']],['旅から持ち帰りたいものは？',['ゆったりした気持ち','街角の小さなときめき','忘れられない絶景','知らなかった世界の発見']]];
 const quizTypes=[['beach','Crystal Coast Dreamer','海辺で心をほどく旅'],['city','Romantic City Wanderer','街角の物語を探す旅'],['nature','Nature & Wonder Seeker','写真に収まりきらない景色へ。'],['history','Timeless Story Collector','時を越える物語を集める旅']];
 function quizHTML(step,answers){if(step===3){let scores=[0,0,0,0];answers.forEach(x=>scores[x]++);const chosen=answers.find(x=>scores[x]===Math.max(...scores)),r=quizTypes[chosen];return `<p class="eyebrow">YOUR TRAVEL PERSONALITY</p><h3>${r[1]}</h3><p>${r[2]}</p>${btn('このタイプの旅先を見る','destinations.html?theme='+r[0])}<button class="text-button" data-quiz-apply="${r[0]}">この気分でガチャを回す ↑</button><button class="text-button" id="quiz-reset">もう一度診断する</button><p class="fine-print">旅の気分を探すエンターテインメント診断です。</p>`;}return `<p class="eyebrow">${step+1} / 3</p><h3>${quizOptions[step][0]}</h3><div class="quiz-options">${quizOptions[step][1].map((s,i)=>`<button data-answer="${i}">${s}<span>↗</span></button>`).join('')}</div>${step?'<button id="quiz-back" class="text-button">← 前の質問</button>':''}`;}
@@ -138,16 +396,16 @@ function rankingHTML(key){
  const years=[...new Set(all.filter(d=>d.arrivalsLast).map(d=>String(d.arrivalsLast[0])))].sort().reverse();
  return `<section class="rank-panel glass"><h2>${esc(rankOptions[key])}</h2><p class="fine-print">${rows.length}カ国の収録値</p><div class="rank-tools">${arrivals?`<label>収録年 <select id="rank-year">${years.map(y=>`<option ${y===rankYear?'selected':''}>${y}</option>`).join('')}</select></label>`:''}<label>並び順 <select id="rank-order"><option value="default">上位から</option><option value="reverse" ${rankDirection==='reverse'?'selected':''}>下位から</option></select></label></div><ol class="objective-ranks">${ranked.slice(0,expanded?undefined:10).map(({d,rank})=>`<li><span>${rank}</span><a href="${href(d)}">${esc(d.ja)}</a><strong>${cost?'¥':''}${arrivals?F.compactCount(score(d)):score(d).toLocaleString()}${cost||arrivals?'':' / 5'}</strong></li>`).join('')}</ol>${!rows.length?'評価はまだありません。':''}${rows.length>10?`<button id="rank-more" class="button soft">${expanded?'閉じる':'もっと見る'}</button>`:''}</section>`
 }
-function story(s){const d=by(s.country);if(!d||!s.photos?.length)return '';return `<article class="diary-card glass"><button class="diary-cover" data-story="${esc(s.id)}"><img src="${esc(safePhoto(s.photos[0].src))}" alt="${esc(s.photos[0].alt||s.title)}" loading="lazy"><span>${s.photos.length} PHOTOS ↗</span></button><div><p class="eyebrow">${esc(d.en)} · ${esc(s.date)}</p><h3><button class="text-button" data-story="${esc(s.id)}">${esc(s.title)}</button></h3><p>${esc(s.caption||'')}</p><div class="tags">${(s.emotions||[]).map(x=>`<span>${esc(x)}</span>`).join('')}</div></div></article>`;}
+function story(s){const d=by(s.country);if(!d||!s.photos?.length)return '';return `<article class="diary-card glass"><button class="diary-cover" data-story="${esc(s.id)}"><img ${imageAttrs(safePhoto(s.photos[0].src))} alt="${esc(s.photos[0].alt||s.title)}" loading="lazy"><span>${s.photos.length} PHOTOS ↗</span></button><div><p class="eyebrow">${esc(d.en)} · ${esc(s.date)}</p><h3><button class="text-button" data-story="${esc(s.id)}">${esc(s.title)}</button></h3><p>${esc(s.caption||'')}</p><div class="tags">${(s.emotions||[]).map(x=>`<span>${esc(x)}</span>`).join('')}</div></div></article>`;}
 function diary(){let records=D.diaries.filter(s=>s.published);let country=Q.get('country')||'';return `${head('Travel Diary','私の目で見た、世界のかけら。','ここには、実際に旅先で撮った写真と、その日の気持ちを。')}<div class="wrap page-body"><div class="diary-toolbar glass"><label>旅先のアルバム<select id="diary-country"><option value="">すべての旅先</option>${all.filter(d=>d.visited||records.some(s=>s.country===d.id)).map(d=>`<option value="${d.id}" ${country===d.id?'selected':''}>${esc(d.ja)}</option>`).join('')}</select></label><p id="diary-count">${records.filter(s=>!country||s.country===country).length}つの旅の記録</p></div><div class="diary-grid" id="diary-grid">${diaryList(country)}</div></div>`;}
 function diaryList(country){const entries=D.diaries.filter(s=>s.published&&(!country||s.country===country)).sort((a,b)=>String(b.date).localeCompare(String(a.date)));return entries.length?entries.map(story).join(''):empty('Dear travel diary,','一枚の写真、一瞬の気持ち。アルバムの最初のページは、これから。');}
 function imagePolicy(){return `<section class="wrap image-policy" id="image-info"><h2>${F.t('画像について','About the images')}</h2><p>${F.t('国別表紙にはAIで制作したイメージビジュアルを使用しています。旅の記録には、トラみが現地で撮影した写真を掲載しています。','Destination covers include AI-generated artwork. Photographs in the travel diary were taken by TORAMI on location.')}</p><a href="diary.html">${F.t('旅の記録を見る','Open the travel diary')} →</a></section>`;}
 function about(){return `${head('The Story of TORAMI','次の旅に恋する場所。')}<section class="wrap page-body"><div class="about-panel glass"><div class="about-pearl"><span>${all.filter(d=>d.visited).length}<small>COUNTRIES VISITED</small></span></div><div><p class="eyebrow">COLLECT MOMENTS</p><h2>For the places<br>that stay with you.</h2><p>世界を旅して集めた、私だけの宝物。<br>TORAMI TRAVELは、トラみちゃんの旅の記録と、次の旅へのときめきを集める場所です。</p><p>写真から心の動く場所を探したり、ガチャで思いがけない旅先に出会ったり。本音の評価と、実際の旅の写真を、少しずつ重ねていきます。</p><a class="instagram-pill" href="${profile}" data-action="instagram_click/profile" target="_blank" rel="noopener noreferrer">Instagram @findmeoutthere25 ↗</a></div></div><div class="about-notes"><h2>このサイトの写真と記録について</h2><p>197カ国のカードは、旅先を表現するためのイメージビジュアルです。トラみちゃんが撮った写真はDiaryで紹介します。</p><p>おすすめ度とランキングは個人の体験をもとに作成します。治安・予算・季節の情報には確認日を添え、空欄を推測で補いません。</p><p>♡やチェックリストはこのブラウザ内に保存されます。アクセス解析にはGoatCounterを利用しています。</p></div></section>`;}
 function notFound(){return `${head('A little detour.','このページは見つかりませんでした。')}<div class="wrap page-body">${empty('Let’s find another path.','旅先一覧から、次に心が動く場所を探してみてね。','destinations.html')}</div>`;}
 function toggleFavorite(id){try{const ids=JSON.parse(localStorage.getItem('torami-saved')||'[]');const updated=ids.includes(id)?ids.filter(x=>x!==id):[...ids,id];localStorage.setItem('torami-saved',JSON.stringify(updated));favorites=updated;return true}catch{return false}}
-const F=window.TORAMI_FEATURES({toggleFavorite,D,all,by,esc,head,card,photo,href,heart,crystalMap,mapHeading,mapZoomControls,bindMapZoom,openDialog,track,SSR,page});
-const atlas=page==='home'?window.TORAMI_ATLAS({all,by,t:F.t,esc,photo,href,validURL,compactCount:F.compactCount,visitedIds:F.visitedIds}):null;
-const shop=window.TORAMI_BOUTIQUE({t:F.t,esc,track,openDialog});
+const F=window.TORAMI_FEATURES({paintTextures,imageAttrs,toggleFavorite,D,all,by,esc,head,card,photo,href,heart,crystalMap,mapHeading,mapZoomControls,bindMapZoom,openDialog,track,SSR,page});
+const atlas=page==='home'?window.TORAMI_ATLAS({paintTextures,all,by,t:F.t,esc,photo,href,validURL,compactCount:F.compactCount,visitedIds:F.visitedIds}):null;
+const shop=window.TORAMI_BOUTIQUE?.({t:F.t,esc,track,openDialog});
 const bannerList={
  destinations:['Find Your Next Journey.','心惹かれる景色から、旅先を探す。','Find your next destination through the places that move you.'],
  discover:['Discover','遊びながら、次の旅に出会う。','Find a destination through play.'],
@@ -226,10 +484,17 @@ function dailyJewel(){
  const d=eligible[Math.floor(Date.now()/86400000)%eligible.length];
  return `<section class="od-work daily-jewel wrap">${photo(d)}<div><small>Daily Jewel</small><h2>${esc(t(d.ja,d.en))}</h2><p>${t('トラみのおすすめ度','TORAMI’s personal rating')} · ${d.ratings.overall}/5</p>${btn(t('旅ガイドを開く','View travel guide'),href(d))}</div></section>`;
 }
+let mounted=false;
 function render(){
- let content=F.enhance(({home,destinations,country:detail,gacha,rankings,diary,about,'404':notFound,...F.pages,...shop.pages,contact:contactPanel}[page]||notFound)());
+ if(mounted&&!SSR)return;
+ const reuse=!SSR&&root.querySelector('#main')&&F.t('ja','en')==='ja'&&['home','privacy','disclaimer','contact','404'].includes(page);
+ if(reuse){
+  if(page==='home'){const section=root.querySelector('.edit-heading')?.parentElement;if(section)section.outerHTML=editorial();const diary=root.querySelector('.home-diary');if(diary)diary.outerHTML=homeDiary()}
+  root.querySelector('.skip-link')?.setAttribute('href',location.pathname+location.search+'#main');
+ }else{
+ let content=F.enhance(({home,destinations,country:detail,gacha,rankings,diary,about,'404':notFound,...F.pages,...shop?.pages,contact:contactPanel}[page]||notFound)());
  if(bannerList[page])content=content.replace(/^<header class="(?:page-intro|collection-hero)[^"]*">[\s\S]*?<\/header>/,'');
- root.innerHTML=`<div class="world-backdrop" aria-hidden="true"></div>${header()}${banner()}<main id="main">${currency()}${content}${page==='discover'?dailyJewel():''}${page==='home'?sisterBrand():''}${page==='about'?imagePolicy():''}</main>${footer()}<dialog id="travel-dialog" class="travel-dialog"><button class="dialog-close" aria-label="閉じる">×</button><div id="dialog-content"></div></dialog>`;if(!SSR){bind();F.bind();shop.bind();if(!document.getElementById('torami-i18n-script')){const script=document.createElement('script');script.id='torami-i18n-script';script.src='assets/js/i18n.js?v=210';document.head.append(script)}}}
+ root.innerHTML=`<div class="world-backdrop" aria-hidden="true"></div>${header()}${banner()}<main id="main">${currency()}${content}${page==='discover'?dailyJewel():''}${page==='home'?sisterBrand():''}${page==='about'?imagePolicy():''}</main>${footer()}<dialog id="travel-dialog" class="travel-dialog"><button class="dialog-close" aria-label="閉じる">×</button><div id="dialog-content"></div></dialog>`;}if(!SSR){mounted=true;bind();F.bind();shop?.bind();if(!document.getElementById('torami-i18n-script')){const script=document.createElement('script');script.id='torami-i18n-script';script.src='assets/js/i18n.js?v=211';document.head.append(script)}}}
 function openDialog(html,trigger){lastTrigger=trigger||document.activeElement;const dialog=document.getElementById('travel-dialog');document.getElementById('dialog-content').innerHTML=html;dialog.showModal();dialog.querySelector('.dialog-close').focus();}
 function closeDialog(){document.getElementById('travel-dialog').close();lastTrigger?.focus();}
 function bind(){
@@ -239,6 +504,11 @@ function bind(){
  if(page==='home'&&window.IntersectionObserver){
   const timers=new Map(),observer=new IntersectionObserver(entries=>{for(const entry of entries){const el=entry.target;clearTimeout(timers.get(el));timers.delete(el);if(entry.intersectionRatio>=.5){timers.set(el,setTimeout(()=>{track('drop_impression/'+el.dataset.drop,F.t('ja','en'));observer.unobserve(el);timers.delete(el)},1000))}}} ,{threshold:[0,.5]});
   document.querySelectorAll('[data-drop]').forEach(el=>observer.observe(el));
+  window.addEventListener('pagehide',event=>{
+   for(const id of timers.values())clearTimeout(id);
+   timers.clear();
+   if(!event.persisted)observer.disconnect();
+  });
  }
  const back=document.querySelector('.nav-back');
  if(back&&document.referrer){try{const from=new URL(document.referrer),base=new URL('.',document.baseURI);if(from.origin===base.origin&&from.pathname.startsWith(base.pathname)&&from.pathname!==location.pathname){
@@ -305,7 +575,7 @@ function bindMap(){
   });
   picker.onchange=()=>{const d=by(picker.value);picker.value='';showCountry(d,picker)};
   window.addEventListener('torami-passport-change',refreshVisits);
-  window.addEventListener('pageshow',refreshVisits);
+  window.addEventListener('pageshow',e=>{if(e.persisted)refreshVisits()});
   refreshVisits();
 
   bindMapZoom(map);
@@ -400,19 +670,23 @@ function matchingContent(query,region,theme,collection,suggest=false){
 
 const countryAliases={US:['USA','U.S.A.','United States of America','米国','アメリカ合衆国'],GB:['UK','U.K.','英国'],KR:['Korea','韓国'],AE:['UAE'],JP:['日本国'],CN:['中華人民共和国']};
 function searchKey(input){return String(input||'').normalize('NFKC').toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').normalize('NFC').trim()}
-function filtered(){const query=searchKey(document.getElementById('country-query').value),region=document.getElementById('country-region').value,theme=document.getElementById('country-theme').value,collection=document.getElementById('country-collection').value;return all.filter(d=>(region==='All'||d.region===region)&&(!theme||d.tags.includes(theme))&&(collection==='all'||collection==='visited'&&d.visited||collection==='saved'&&favorites.includes(d.id))&&searchKey([d.ja,d.en,d.code,d.id,d.region,reg[d.region],...(countryAliases[d.code]||[]),...F.registeredCities().filter(c=>c.countryId===d.id).map(c=>c.en+' '+c.ja)].join(' ')).includes(query));}
-function filterDirectory(){document.querySelectorAll("[data-mood]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.mood===document.getElementById("country-theme").value)));const list=filtered(),field=id=>document.getElementById(id).value,sort=field('directory-sort');
+const searchTerms=new Map();
+function termsFor(d){if(!searchTerms.has(d.id))searchTerms.set(d.id,searchKey([d.ja,d.en,d.code,d.id,d.region,reg[d.region],...(countryAliases[d.code]||[]),...F.registeredCities().filter(c=>c.countryId===d.id).map(c=>c.en+" "+c.ja)].join(" ")));return searchTerms.get(d.id)}
+function filtered(){const query=searchKey(document.getElementById('country-query').value),region=document.getElementById('country-region').value,theme=document.getElementById('country-theme').value,collection=document.getElementById('country-collection').value;return all.filter(d=>(region==='All'||d.region===region)&&(!theme||d.tags.includes(theme))&&(collection==='all'||collection==='visited'&&d.visited||collection==='saved'&&favorites.includes(d.id))&&(!query||termsFor(d).includes(query)));}
+function filterDirectory(appendFrom=0){document.querySelectorAll("[data-mood]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.mood===document.getElementById("country-theme").value)));const list=filtered(),field=id=>document.getElementById(id).value,sort=field('directory-sort');
  if(sort==='name')list.sort((a,b)=>F.t(a.ja,a.en).localeCompare(F.t(b.ja,b.en),F.t('ja','en')));
  document.getElementById('od-matches').innerHTML=matchingContent(field('country-query'),field('country-region'),field('country-theme'),field('country-collection'));
- history.replaceState({...history.state,directoryLimit},'');document.getElementById('directory-count').textContent=list.length+'件の旅先';document.getElementById('destination-grid').innerHTML=list.length?list.slice(0,directoryLimit).map(card).join(''):empty('A different path, perhaps?','条件を変えて探してみてね。保存した旅先は、このブラウザの♡から集められます。');document.getElementById('load-more').hidden=directoryLimit>=list.length;replaceQuery({sort:sort==='name'?sort:'',q:document.getElementById('country-query').value,region:document.getElementById('country-region').value,theme:document.getElementById('country-theme').value,collection:document.getElementById('country-collection').value});}
-function bindDirectory(){document.getElementById('od-matches').onchange=e=>{if(!e.target.matches('[data-match-filter]'))return;const list=e.currentTarget;for(const a of list.querySelectorAll('[data-match-kind]'))a.hidden=!!e.target.value&&a.dataset.matchKind!==e.target.value;const more=list.querySelector('details');if(more){more.open=!!e.target.value;more.hidden=!more.querySelector('a:not([hidden])')}};document.querySelectorAll('[data-mood]').forEach(b=>b.onclick=()=>{document.getElementById('country-theme').value=b.dataset.mood;directoryLimit=18;filterDirectory()});const form=document.getElementById('directory-form');form.onsubmit=e=>e.preventDefault();form.oncompositionend=()=>{directoryLimit=18;filterDirectory()};form.oninput=e=>{if(e.isComposing)return;directoryLimit=18;filterDirectory()};form.onreset=()=>{setTimeout(()=>{document.getElementById('directory-sort').value='default';document.getElementById('country-query').value='';document.getElementById('country-region').value='All';document.getElementById('country-theme').value='';document.getElementById('country-collection').value='all';directoryLimit=18;filterDirectory()},0)};document.getElementById('load-more').onclick=()=>{directoryLimit+=18;filterDirectory()};filterDirectory();}
+ history.replaceState({...history.state,directoryLimit},'');document.getElementById('directory-count').textContent=list.length+'件の旅先';const grid=document.getElementById('destination-grid');if(appendFrom&&list.length)grid.insertAdjacentHTML('beforeend',list.slice(appendFrom,directoryLimit).map(card).join(''));else grid.innerHTML=list.length?list.slice(0,directoryLimit).map(card).join(''):empty('A different path, perhaps?','条件を変えて探してみてね。保存した旅先は、このブラウザの♡から集められます。');document.getElementById('load-more').hidden=directoryLimit>=list.length;replaceQuery({sort:sort==='name'?sort:'',q:document.getElementById('country-query').value,region:document.getElementById('country-region').value,theme:document.getElementById('country-theme').value,collection:document.getElementById('country-collection').value});}
+function bindDirectory(){document.getElementById('od-matches').onchange=e=>{if(!e.target.matches('[data-match-filter]'))return;const list=e.currentTarget;for(const a of list.querySelectorAll('[data-match-kind]'))a.hidden=!!e.target.value&&a.dataset.matchKind!==e.target.value;const more=list.querySelector('details');if(more){more.open=!!e.target.value;more.hidden=!more.querySelector('a:not([hidden])')}};document.querySelectorAll('[data-mood]').forEach(b=>b.onclick=()=>{document.getElementById('country-theme').value=b.dataset.mood;directoryLimit=18;filterDirectory()});const form=document.getElementById('directory-form');form.onsubmit=e=>e.preventDefault();form.oncompositionend=()=>{directoryLimit=18;filterDirectory()};form.oninput=e=>{if(e.isComposing)return;directoryLimit=18;filterDirectory()};form.onreset=()=>{setTimeout(()=>{document.getElementById('directory-sort').value='default';document.getElementById('country-query').value='';document.getElementById('country-region').value='All';document.getElementById('country-theme').value='';document.getElementById('country-collection').value='all';directoryLimit=18;filterDirectory()},0)};document.getElementById('load-more').onclick=()=>{const previous=directoryLimit;directoryLimit+=18;filterDirectory(previous)};filterDirectory();}
 const motion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth';
 function gachaPool(){const theme=document.getElementById('gacha-theme').value,region=document.getElementById('gacha-region').value,collection=document.getElementById('gacha-collection').value;const budget=Number(document.getElementById('gacha-budget')?.value)||0,kind=document.getElementById('gacha-kind')?.value;const pool=all.filter(d=>d.id!=='north-korea'&&(!theme||d.tags.includes(theme))&&(region==='All'||d.region===region)&&(collection==='all'||collection==='visited'&&d.visited||collection==='saved'&&favorites.includes(d.id))&&(!budget||(window.TORAMI_MONEY.budgetAmount(d.budget)>0&&window.TORAMI_MONEY.budgetAmount(d.budget)<=budget&&d.budget.updatedAt)));return kind==='city'?pool.flatMap(d=>(d.cities||[]).map(c=>({...d,id:d.id+'~'+(c.id||c.name),parentId:d.id,isCity:true,en:c.nameEn||c.name,ja:c.nameJa||c.name,image:c.image||d.image,lineJa:c.text||d.lineJa,lineEn:c.textEn||d.lineEn}))):pool;}
 function updateGachaCount(){const count=gachaPool().length;document.getElementById('gacha-count').textContent=count?`${count}の旅先が、あなたを待っています。`:'この条件の旅先はまだありません。条件を変えてみてね。';}
-function bindGacha(){const spin=document.getElementById('spin-button'),handle=document.getElementById('gacha-handle'),machine=document.getElementById('gacha-machine');let busy=false;const play=()=>{if(busy)return;let pool=gachaPool();if(!pool.length){document.getElementById('draw-status').textContent='条件に合う旅先がありません。右の条件を変えてみてね。';return}if(lastResult&&pool.length>1)pool=pool.filter(d=>d.id!==lastResult.id);const d=pool[Math.floor(Math.random()*pool.length)];track('gacha_start');busy=true;spin.disabled=true;machine.classList.add('spinning');document.getElementById('draw-status').textContent='旅のカプセルが回っています…';document.getElementById('gacha-result').innerHTML='';machine.scrollIntoView({behavior:motion(),block:'center'});setTimeout(()=>{lastResult=d;busy=false;spin.disabled=false;machine.classList.remove('spinning');document.getElementById('draw-status').textContent='今回の行き先はこちら。';showResult(d);F.recordGacha(d);track('gacha_draw',d.id)},motion()==='auto'?0:2800);};spin.onclick=play;['gacha-theme','gacha-region','gacha-collection','gacha-budget','gacha-kind'].forEach(id=>document.getElementById(id).onchange=updateGachaCount);updateGachaCount();let answers=[];function bindQuiz(){document.querySelectorAll('[data-answer]').forEach(b=>b.onclick=()=>{answers.push(Number(b.dataset.answer));document.getElementById('quiz-body').innerHTML=quizHTML(answers.length,answers);bindQuiz();if(answers.length===3)track('quiz-complete')});const back=document.getElementById('quiz-back');if(back)back.onclick=()=>{answers.pop();document.getElementById('quiz-body').innerHTML=quizHTML(answers.length,answers);bindQuiz()};const reset=document.getElementById('quiz-reset');if(reset)reset.onclick=()=>{answers=[];document.getElementById('quiz-body').innerHTML=quizHTML(0,[]);bindQuiz()};const apply=document.querySelector('[data-quiz-apply]');if(apply)apply.onclick=()=>{document.getElementById('gacha-theme').value=apply.dataset.quizApply;updateGachaCount();machine.scrollIntoView({behavior:motion(),block:'center'});spin.focus({preventScroll:true})};}const initial=by(Q.get('result'));if(initial){lastResult=initial;showResult(initial,false);}}
-function showResult(d,scroll=true){const result=document.getElementById('gacha-result');result.innerHTML=resultHTML(d);document.getElementById('result-share').onclick=()=>share('次の旅先は '+d.ja+'！',new URL('gacha.html?result='+d.id,location.href).href,result.querySelector('.share-status'));document.getElementById('result-export').onclick=()=>exportResult(d);document.getElementById('spin-again').onclick=()=>{document.getElementById('gacha-machine').scrollIntoView({behavior:motion(),block:'center'});document.getElementById('spin-button').focus({preventScroll:true})};if(scroll)result.scrollIntoView({behavior:motion(),block:'start'});}
+function bindGacha(){window.addEventListener('pagehide',e=>{if(!e.persisted)releaseResult()});const spin=document.getElementById('spin-button'),handle=document.getElementById('gacha-handle'),machine=document.getElementById('gacha-machine');let busy=false;const play=()=>{if(busy)return;let pool=gachaPool();if(!pool.length){document.getElementById('draw-status').textContent='条件に合う旅先がありません。右の条件を変えてみてね。';return}if(lastResult&&pool.length>1)pool=pool.filter(d=>d.id!==lastResult.id);const d=pool[Math.floor(Math.random()*pool.length)];track('gacha_start');busy=true;spin.disabled=true;machine.classList.add('spinning');document.getElementById('draw-status').textContent='旅のカプセルが回っています…';document.getElementById('gacha-result').innerHTML='';machine.scrollIntoView({behavior:motion(),block:'center'});setTimeout(()=>{lastResult=d;busy=false;spin.disabled=false;machine.classList.remove('spinning');document.getElementById('draw-status').textContent='今回の行き先はこちら。';showResult(d);F.recordGacha(d);track('gacha_draw',d.id)},motion()==='auto'?0:2800);};spin.onclick=play;['gacha-theme','gacha-region','gacha-collection','gacha-budget','gacha-kind'].forEach(id=>document.getElementById(id).onchange=updateGachaCount);updateGachaCount();let answers=[];function bindQuiz(){document.querySelectorAll('[data-answer]').forEach(b=>b.onclick=()=>{answers.push(Number(b.dataset.answer));document.getElementById('quiz-body').innerHTML=quizHTML(answers.length,answers);bindQuiz();if(answers.length===3)track('quiz-complete')});const back=document.getElementById('quiz-back');if(back)back.onclick=()=>{answers.pop();document.getElementById('quiz-body').innerHTML=quizHTML(answers.length,answers);bindQuiz()};const reset=document.getElementById('quiz-reset');if(reset)reset.onclick=()=>{answers=[];document.getElementById('quiz-body').innerHTML=quizHTML(0,[]);bindQuiz()};const apply=document.querySelector('[data-quiz-apply]');if(apply)apply.onclick=()=>{document.getElementById('gacha-theme').value=apply.dataset.quizApply;updateGachaCount();machine.scrollIntoView({behavior:motion(),block:'center'});spin.focus({preventScroll:true})};}const initial=by(Q.get('result'));if(initial){lastResult=initial;showResult(initial,false);}}
+let resultURL;
+function releaseResult(){if(resultURL)URL.revokeObjectURL(resultURL);resultURL=null}
+function showResult(d,scroll=true){releaseResult();const result=document.getElementById('gacha-result');result.innerHTML=resultHTML(d);document.getElementById('result-share').onclick=()=>share('次の旅先は '+d.ja+'！',new URL('gacha.html?result='+d.id,location.href).href,result.querySelector('.share-status'));document.getElementById('result-export').onclick=()=>exportResult(d);document.getElementById('spin-again').onclick=()=>{document.getElementById('gacha-machine').scrollIntoView({behavior:motion(),block:'center'});document.getElementById('spin-button').focus({preventScroll:true})};if(scroll)result.scrollIntoView({behavior:motion(),block:'start'});}
 async function share(title,url,status){track('share_attempt',page);if(window.TORAMI_I18N?.language==='en'){title=window.TORAMI_I18N.text(title);const u=new URL(url,location.href);u.searchParams.set('lang','en');url=u.href}try{if(navigator.share){await navigator.share({title:'TORAMI TRAVEL',text:title,url});status.textContent='シェアしました。'}else{await navigator.clipboard.writeText(title+'\n'+url);status.textContent='リンクをコピーしました。'}track(navigator.share?'share_success':'share_copy',page)}catch(e){if(e.name==='AbortError')return;status.innerHTML=`<label>このリンクをコピーしてください<input readonly value="${esc(url)}"></label>`;status.querySelector('input').select();}}
-async function exportResult(d){const status=document.querySelector('#gacha-result .share-status'),button=document.getElementById('result-export');button.disabled=true;status.textContent='保存用の画像を作っています…';try{const image=new Image();image.src=asset(d.image);await image.decode();const c=document.createElement('canvas');c.width=1080;c.height=Number(document.querySelector('#gacha-result [data-export-size]')?.value)===1920?1920:1350;const x=c.getContext('2d');const bg=x.createLinearGradient(0,0,1080,1350);bg.addColorStop(0,'#a4d8da');bg.addColorStop(1,'#edf6ef');x.fillStyle=bg;x.fillRect(0,0,1080,c.height);x.fillStyle='#ffffffb0';x.fillRect(40,40,1000,c.height-80);x.translate(0,(c.height-1350)/2);x.textAlign='center';x.fillStyle='#245b67';const brand=new Image();brand.src='assets/torami-crystal/icons/favicon-512.png';await brand.decode();x.drawImage(brand,377,70,52,52);x.font='28px Georgia';x.fillText('TORAMI TRAVEL',540,112);x.font='18px sans-serif';x.fillText('YOUR TRAVEL DESTINY',540,158);const scale=Math.min(880/image.width,700/image.height),w=image.width*scale,h=image.height*scale;x.drawImage(image,540-w/2,195,w,h);let size=80;do{x.font=size+'px Georgia';size-=2}while(x.measureText(d.en).width>930&&size>28);x.fillText(d.en,540,1000);x.font='30px sans-serif';x.fillText(window.TORAMI_I18N?.language==='en'?'A place to put on your list':d.ja,540,1060);x.font='26px sans-serif';const words=Array.from(window.TORAMI_I18N?.language==='en'?(d.lineEn||window.TORAMI_I18N.text(d.lineJa)):d.lineJa);let lines=[''];for(let ch of words){let i=lines.length-1;if(x.measureText(lines[i]+ch).width>880)lines.push(ch);else lines[i]+=ch;}lines.slice(0,2).forEach((l,i)=>x.fillText(l,540,1120+i*38));x.font='21px Georgia';x.fillText('horami55555.github.io/torami_travel/',540,1240);const blob=await new Promise(res=>c.toBlob(res,'image/png'));if(!blob)throw Error('画像生成に失敗');const u=URL.createObjectURL(blob);status.innerHTML=`<a class="text-link" href="${u}" download="torami-${d.id}.png">PNGをダウンロード ↓</a><details><summary>画像を表示して保存</summary><img src="${u}" alt="${esc(d.ja)}のガチャ結果カード" width="1080" height="${c.height}"></details>`;status.querySelector('a').click();track('image-save',d.id);}catch{status.textContent='画像を保存できませんでした。もう一度お試しください。'}finally{button.disabled=false}}
+async function exportResult(d){const status=document.querySelector('#gacha-result .share-status'),button=document.getElementById('result-export');button.disabled=true;status.textContent='保存用の画像を作っています…';try{const image=new Image();image.src=imageVariants.has(d.image)?'assets/img/covers-'+Math.min(960,imageVariants.get(d.image)[1])+'/'+imageVariants.get(d.image)[0]+'.webp':asset(d.image);await image.decode();const c=document.createElement('canvas');c.width=1080;c.height=Number(document.querySelector('#gacha-result [data-export-size]')?.value)===1920?1920:1350;const x=c.getContext('2d');const bg=x.createLinearGradient(0,0,1080,1350);bg.addColorStop(0,'#a4d8da');bg.addColorStop(1,'#edf6ef');x.fillStyle=bg;x.fillRect(0,0,1080,c.height);x.fillStyle='#ffffffb0';x.fillRect(40,40,1000,c.height-80);x.translate(0,(c.height-1350)/2);x.textAlign='center';x.fillStyle='#245b67';const brand=new Image();brand.src='assets/torami-crystal/icons/favicon-512.png';await brand.decode();x.drawImage(brand,377,70,52,52);x.font='28px Georgia';x.fillText('TORAMI TRAVEL',540,112);x.font='18px sans-serif';x.fillText('YOUR TRAVEL DESTINY',540,158);const scale=Math.min(880/image.width,700/image.height),w=image.width*scale,h=image.height*scale;x.drawImage(image,540-w/2,195,w,h);let size=80;do{x.font=size+'px Georgia';size-=2}while(x.measureText(d.en).width>930&&size>28);x.fillText(d.en,540,1000);x.font='30px sans-serif';x.fillText(window.TORAMI_I18N?.language==='en'?'A place to put on your list':d.ja,540,1060);x.font='26px sans-serif';const words=Array.from(window.TORAMI_I18N?.language==='en'?(d.lineEn||window.TORAMI_I18N.text(d.lineJa)):d.lineJa);let lines=[''];for(let ch of words){let i=lines.length-1;if(x.measureText(lines[i]+ch).width>880)lines.push(ch);else lines[i]+=ch;}lines.slice(0,2).forEach((l,i)=>x.fillText(l,540,1120+i*38));x.font='21px Georgia';x.fillText('horami55555.github.io/torami_travel/',540,1240);const blob=await new Promise(res=>c.toBlob(res,'image/png'));if(!blob)throw Error('画像生成に失敗');releaseResult();const u=resultURL=URL.createObjectURL(blob);status.innerHTML=`<a class="text-link" href="${u}" download="torami-${d.id}.png">PNGをダウンロード ↓</a><details><summary>画像を表示して保存</summary><img src="${u}" alt="${esc(d.ja)}のガチャ結果カード" width="1080" height="${c.height}"></details>`;status.querySelector('a').click();track('image-save',d.id);}catch{status.textContent='画像を保存できませんでした。もう一度お試しください。'}finally{button.disabled=false}}
 function bindCountry(){const d=by(document.body.dataset.destination);const month=document.querySelector('#guide-month');if(month&&d?.climate)month.onchange=()=>{const i=Number(month.value);document.getElementById('guide-temp').textContent=d.climate.temp[i]+' °C';document.getElementById('guide-rain').textContent=d.climate.rain[i]+' mm'};const basis=document.querySelector('a[href$="#guide-budget"]');if(basis)basis.onclick=()=>{document.getElementById('guide-budget').open=true};document.querySelector('[data-country-share]').onclick=e=>{let d=by(e.currentTarget.dataset.countryShare);share(d.ja+'への旅を見つけた',new URL(href(d),document.baseURI).href,document.querySelector('.share-status'))};}
 function openStory(id,trigger){const s=D.diaries.find(x=>x.id===id&&x.published);if(!s)return;const d=by(s.country);let index=0;const draw=()=>{document.getElementById('dialog-content').innerHTML=`<article class="story-view"><p class="eyebrow">${esc(d.en)} · ${esc(s.date)}</p><h2>${esc(s.title)}</h2><img src="${esc(safePhoto(s.photos[index].src))}" alt="${esc(s.photos[index].alt||s.title)}"><div class="gallery-controls"><button id="photo-prev" aria-label="前の写真" ${index===0?'disabled':''}>←</button><span>${index+1} / ${s.photos.length}</span><button id="photo-next" aria-label="次の写真" ${index===s.photos.length-1?'disabled':''}>→</button></div><p>${esc(s.photos[index].caption||s.caption||'')}</p><div class="story-text">${esc(s.body||'').replace(/\n/g,'<br>')}</div><a class="text-link" href="${href(d)}">${esc(d.ja)}の国情報へ ↗</a></article>`;document.getElementById('photo-prev').onclick=()=>{index--;draw()};document.getElementById('photo-next').onclick=()=>{index++;draw()};};openDialog('',trigger);draw();track('diary',id);}
 window.TORAMI={render,by,rankingHTML,diaryList,quizHTML};render();

@@ -22,13 +22,30 @@ s=s.replace(/\b1 destinations\b/g,'1 destination');return s;
 let language='ja';try{const q=new URLSearchParams(location.search).get('lang');language=q==='en'||q==='ja'?q:(localStorage.getItem('torami-language')==='en'?'en':'ja');}catch{}
 const api={text,get language(){return language},translatePage,refresh:translatePage};window.TORAMI_I18N=api;
 if(typeof document==='undefined')return;
-let scheduled=false;
-function queue(){if(!scheduled){scheduled=true;requestAnimationFrame(()=>{scheduled=false;translatePage()})}}
+const pending=new Set();
+let frame=0;
+function queue(records){
+ for(const record of records){
+  if(record.type==='childList'){
+   for(const node of record.addedNodes)pending.add(node.nodeType===1?node:node.parentElement);
+  }else pending.add(record.target.nodeType===1?record.target:record.target.parentElement);
+ }
+ if(frame||!pending.size)return;
+ frame=requestAnimationFrame(()=>{
+  frame=0;
+  observer.disconnect();
+  try {
+   for(const node of pending){
+    if(!node?.isConnected)continue;
+    let parent=node.parentElement;
+    while(parent&&!pending.has(parent))parent=parent.parentElement;
+    if(!parent)translateTree(node);
+   }
+  }finally{pending.clear();observe()}
+ });
+}
 function translatePage(){const toggle=document.getElementById('language-toggle');if(toggle){const label=language==='en'?'JP':'EN',aria=language==='en'?'Switch to Japanese':'Switch to English';if(toggle.textContent!==label)toggle.textContent=label;if(toggle.getAttribute('aria-label')!==aria)toggle.setAttribute('aria-label',aria);if(toggle.getAttribute('lang')!==(language==='en'?'ja':'en'))toggle.setAttribute('lang',language==='en'?'ja':'en');}document.documentElement.lang=language;if(language!=='en')return;
-const root=document.getElementById('app')||document.body;
-const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let node;while(node=walker.nextNode()){const el=node.parentElement;if(!el||el.closest('script,style,textarea,#language-toggle,[data-no-translate]'))continue;const value=text(node.nodeValue);if(value!==node.nodeValue)node.nodeValue=value;if(japanese.test(value)&&value.trim()){el.lang='ja';el.dataset.originalLanguage='ja';if(el.title!=='Original Japanese entry · English translation not yet available')el.title='Original Japanese entry · English translation not yet available';}}
-root.querySelectorAll('[alt],[aria-label],[placeholder],[title]').forEach(el=>{if(el.id==='language-toggle'||el.closest('[data-no-translate]'))return;for(const attr of ['alt','aria-label','placeholder','title'])if(el.hasAttribute(attr)){const old=el.getAttribute(attr),value=text(old);if(value!==old)el.setAttribute(attr,value)}});
-root.querySelectorAll('a[href]').forEach(a=>{const raw=a.getAttribute('href');if(!raw||raw.startsWith('#')||/^(blob:|data:|mailto:|tel:)/.test(raw))return;try{const u=new URL(raw,document.baseURI);if(u.origin===location.origin&&(/\.html$/.test(u.pathname)||u.pathname.endsWith('/'))){u.searchParams.set('lang','en');const next=u.pathname+u.search+u.hash;if(a.getAttribute('href')!==next)a.setAttribute('href',next)}}catch{}});
+translateTree(document.getElementById('app')||document.body);
 const d=data.destinations.find(x=>x.id===document.body.dataset.destination),page=document.body.dataset.page||'home';
 const titles={boutique:'TORAMI BOUTIQUE','travel-planner':'The Jewel Travel Planner','jewel-planner':'Personalize Your Planner',reviews:'Stays & Experiences',discover:'Discover | TORAMI TRAVEL',compare:'Compare destinations | TORAMI TRAVEL',calendar:'Travel calendar | TORAMI TRAVEL',mytrip:'My Trip | TORAMI TRAVEL',personality:'Travel personality | TORAMI TRAVEL',quiz:'Travel Quiz | TORAMI TRAVEL',insights:'TORAMI INSIGHTS',privacy:'Privacy | TORAMI TRAVEL',contact:'Contact | TORAMI TRAVEL',disclaimer:'Disclaimer | TORAMI TRAVEL',city:'City guide | TORAMI TRAVEL',home:'TORAMI TRAVEL | Crystal world map & travel inspiration',destinations:'Explore 197 countries | TORAMI TRAVEL',gacha:'Travel Gacha & travel personality quiz | TORAMI TRAVEL',rankings:'Honest travel rankings | TORAMI TRAVEL',diary:'Travel Diary | TORAMI TRAVEL',about:'About TORAMI TRAVEL','404':'Page not found | TORAMI TRAVEL'};
 const title=d?d.en+' travel, photographs & personal ratings | TORAMI TRAVEL':titles[page]||'TORAMI TRAVEL';if(document.title!==title)document.title=title;
@@ -38,6 +55,15 @@ const imageAlt=document.querySelector('meta[property="og:image:alt"]');if(imageA
 for(const ld of document.querySelectorAll('script[type="application/ld+json"]')){try{const json=JSON.parse(ld.textContent);if(json.inLanguage!=='en'){json.inLanguage='en';json.name=title;json.description=desc;ld.textContent=JSON.stringify(json);}}catch{}}
 for(const selector of ['meta[name="description"]','meta[property="og:description"]','meta[name="twitter:description"]']){const el=document.querySelector(selector);if(el&&el.content!==desc)el.content=desc}for(const selector of ['meta[property="og:title"]','meta[name="twitter:title"]']){const el=document.querySelector(selector);if(el&&el.content!==title)el.content=title}
 }
+function elements(root,selector){
+ const children=root.querySelectorAll(selector);
+ return root.matches(selector)?[root,...children]:children;
+}
+function translateTree(root){
+const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let node;while(node=walker.nextNode()){const el=node.parentElement;if(!el||el.closest('script,style,textarea,#language-toggle,[data-no-translate]'))continue;const value=text(node.nodeValue);if(value!==node.nodeValue)node.nodeValue=value;if(japanese.test(value)&&value.trim()){el.lang='ja';el.dataset.originalLanguage='ja';if(el.title!=='Original Japanese entry · English translation not yet available')el.title='Original Japanese entry · English translation not yet available';}}
+elements(root,'[alt],[aria-label],[placeholder],[title]').forEach(el=>{if(el.id==='language-toggle'||el.closest('[data-no-translate]'))return;for(const attr of ['alt','aria-label','placeholder','title'])if(el.hasAttribute(attr)){const old=el.getAttribute(attr),value=text(old);if(value!==old)el.setAttribute(attr,value)}});
+elements(root,'a[href]').forEach(a=>{const raw=a.getAttribute('href');if(!raw||raw.startsWith('#')||/^(blob:|data:|mailto:|tel:)/.test(raw))return;try{const u=new URL(raw,document.baseURI);if(u.origin===location.origin&&(/\.html$/.test(u.pathname)||u.pathname.endsWith('/'))){u.searchParams.set('lang','en');const next=u.pathname+u.search+u.hash;if(a.getAttribute('href')!==next)a.setAttribute('href',next)}}catch{}});
+}
 document.addEventListener('click',e=>{if(e.target.closest('#language-toggle')){e.preventDefault();const next=language==='en'?'ja':'en';try{localStorage.setItem('torami-language',next)}catch{}const u=new URL(location.href);u.searchParams.set('lang',next);location.assign(u.href)}});
-const observer=new MutationObserver(queue);observer.observe(document.getElementById('app')||document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['aria-label','alt','placeholder','title']});translatePage();
+const observer=new MutationObserver(queue);function observe(){if(language==='en')observer.observe(document.getElementById('app')||document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['aria-label','alt','placeholder','title']});}translatePage();observe();
 })();

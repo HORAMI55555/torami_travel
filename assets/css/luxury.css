@@ -10,7 +10,7 @@
   --nav-height:calc(58px + env(safe-area-inset-top,0px));
   --scene-bg:url('../torami-crystal/common/aquamarine-desktop.webp');
 }
-html {background:#e4f3f3 var(--scene-bg) center/cover fixed;scroll-padding-top:calc(var(--nav-height) + 12px)}
+html {background:#e4f3f3;scroll-padding-top:calc(var(--nav-height) + 12px)}
 body {background:transparent!important;color:var(--ink);font-family:var(--sans);min-width:0}
 body::before,body::after {display:none!important}
 .world-backdrop {position:fixed;inset:0;z-index:-1;pointer-events:none;background:var(--scene-bg) center/cover no-repeat}
@@ -95,7 +95,7 @@ body[data-page=home] .map-viewport {--map-width:min(100%,620px)}
 }
 @media(max-width:767px) {
  :root {--scene-bg:url('../torami-crystal/common/aquamarine-mobile.webp')}
- html {background-size:100% calc(100lvh + 150px)}
+
  .world-backdrop {top:-64px;bottom:auto;height:calc(100vh + 150px);height:calc(100lvh + 150px);background-size:100% 100%}
  body .site-header .header-inner {gap:1px}
  .brand-globe {width:30px;height:30px}
