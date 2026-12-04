@@ -57,22 +57,25 @@
   function stateFor(options){
     const query=new URLSearchParams(location.search || '');
     const view=['guide','rank','saved'].includes(options.view)?options.view:'guide';
+    const drop=context.drops?.get(query.get('drop')||document.body.dataset.collection);
     const apply=query.get('reviewsView')===view;
-    const kind=(apply && query.get('reviewsKind')) || (view==='rank'?options.kind||'hotel':'all');
+    const kind=(drop?.kind&&view==='guide'?drop.kind:'') || (apply && query.get('reviewsKind')) || (view==='rank'?options.kind||'hotel':'all');
     const metric=apply && query.get('reviewsMetric') || 'overall';
     const countryId=options.countryId || (apply && query.get('reviewsCountry')) || '';
     const city=options.city || (apply && query.get('reviewsCity')) || (options.countryId && query.get('reviewCity')) || '';
     const item=options.itemId || (options.countryId && query.get('review')) || '';
     return {
-      view,lang:options.lang==='en'?'en':'ja',fixed:options.countryId || '',fixedCity:options.city || '',
+      drop:view==='guide'&&drop?.kind?drop.id:'',view,lang:options.lang==='en'?'en':'ja',fixed:options.countryId || '',fixedCity:options.city || '',
       countryId,city:key(city),item,kind:categories[kind]?kind:(view==='rank'?'hotel':'all'),
       metric:categories[kind]?.includes(metric)?metric:'overall',order:apply && query.get('reviewsOrder')==='asc'?'asc':'desc',q:apply?query.get('reviewsQ') || '':'',
+      minScore:apply&&['4','5'].includes(query.get('reviewsMin'))?query.get('reviewsMin'):'',
+      sort:apply&&['newest','score'].includes(query.get('reviewsSort'))?query.get('reviewsSort'):'',
       limit:view==='rank'?10:6
     };
   }
   function filterRows(st){
     const saved=savedIDs();
-    return source().filter(r=>(st.view!=='saved'||saved.has(r.id)) &&
+    return source().filter(r=>(!st.drop||context.drops?.get(st.drop)?.test(r)) && (st.view!=='saved'||saved.has(r.id)) &&
       (!st.fixed||r.countryId===st.fixed) &&
       (!st.fixedCity||[cityKey(r),key(r.city?.ja)].includes(key(st.fixedCity))));
   }
@@ -106,10 +109,14 @@
     return list.map(([id,label])=>`<option value="${esc(id)}"${id===value?' selected':''}>${esc(label)}</option>`).join('');
   }
   function visible(rows,st){
-    const filtered=rows.filter(r=>(!st.item||r.id===st.item)&&(!st.countryId||r.countryId===st.countryId)&&(!st.city||[cityKey(r),key(r.city?.ja)].includes(st.city))&&
+    const filtered=rows.filter(r=>(!st.minScore||score(r,'overall')>=Number(st.minScore))&&(!st.item||r.id===st.item)&&(!st.countryId||r.countryId===st.countryId)&&(!st.city||[cityKey(r),key(r.city?.ja)].includes(st.city))&&
       (st.kind==='all'||r.kind===st.kind) &&
       (!key(st.q) || key([r.name.ja,r.name.en,r.city.ja,r.city.en,country(r.countryId,'ja'),country(r.countryId,'en'),text(r.review,st.lang)].join(' ')).includes(key(st.q))));
-    if(st.view!=='rank')return filtered.map(item=>({item,rank:null}));
+    if(st.view!=='rank'){
+      if(st.sort==='newest')filtered.sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+      if(st.sort==='score')filtered.sort((a,b)=>(score(b,'overall')??-1)-(score(a,'overall')??-1));
+      return filtered.map(item=>({item,rank:null}));
+    }
     const group=filtered.filter(r=>score(r,st.metric)!==null).sort((a,b)=>score(b,st.metric)-score(a,st.metric)||text(a.name,st.lang).localeCompare(text(b.name,st.lang),st.lang));
     let rank=0;
     const ranked=group.map((item,i)=>{if(!i||score(group[i-1],st.metric)!==score(item,st.metric))rank=i+1;return {item,rank}});
@@ -125,12 +132,13 @@
     const countries=[...new Set(rows.map(r=>r.countryId))].map(id=>[id,country(id,L)]).sort((a,b)=>a[1].localeCompare(b[1],L));
     const inCountry=rows.filter(r=>!st.countryId||r.countryId===st.countryId);
     const cities=[...new Map(inCountry.map(r=>[cityKey(r),text(r.city,L)])).entries()].filter(([id])=>id).sort((a,b)=>a[1].localeCompare(b[1],L));
-    const types=st.view==='rank'?['hotel','activity']:['all','hotel','activity'];
+    const types=st.drop?[st.kind]:st.view==='rank'?['hotel','activity']:['all','hotel','activity'];
     const title=st.view==='saved'?loc('保存した宿・体験','Saved stays & experiences'):st.view==='rank'?loc('宿泊・体験ランキング','Stay & experience rankings'):loc('泊まった宿・旅の体験','Stays & experiences');
     return `<header class="rg-head"><div><p class="eyebrow">TORAMI TRAVEL JOURNAL</p><h2>${title}</h2></div></header>${st.item?`<button type="button" data-rg-clear-item>← ${loc('この国のレビュー一覧','All reviews in this country')}</button>`:''}
-      <label class="review-search">${loc('キーワード','Keyword')}<input type="search" data-rg-field="q" value="${esc(st.q)}" placeholder="${loc('施設・体験名で検索','Search reviews')}"></label><div class="rg-kinds" role="group" aria-label="${loc('レビュー種別','Review type')}">${types.map(k=>`<button type="button" data-rg-kind="${k}" aria-pressed="${st.kind===k}">${k==='all'?loc('すべて','All'):kindText(k,L)}</button>`).join('')}</div>
-      <details class="review-options"${st.city||st.countryId&&!st.fixed||st.view==='rank'?' open':''}><summary>${loc('絞り込み・並べ替え','Filters & sorting')}</summary><div class="rg-filters">${!st.fixed?`<label>${loc('国','Country')}<select data-rg-field="countryId">${options([['',loc('すべての国','All countries')],...countries],st.countryId)}</select></label>`:''}
+      ${st.drop?`<p class="drop-context">${esc(context.drops.get(st.drop).en)} · ◇ 5/5 <a href="reviews.html?lang=${L}">${loc('すべてのレビュー','All reviews')} →</a></p>`:''}<label class="review-search">${loc('キーワード','Keyword')}<input type="search" data-rg-field="q" value="${esc(st.q)}" placeholder="${loc('施設・体験名で検索','Search reviews')}"></label><div class="rg-kinds" role="group" aria-label="${loc('レビュー種別','Review type')}">${types.map(k=>`<button type="button" data-rg-kind="${k}" aria-pressed="${st.kind===k}">${k==='all'?loc('すべて','All'):kindText(k,L)}</button>`).join('')}</div>
+      <details class="review-options"${st.city||st.minScore||st.sort||st.countryId&&!st.fixed||st.view==='rank'?' open':''}><summary>${loc('絞り込み・並べ替え','Filters & sorting')}</summary><div class="rg-filters">${!st.fixed?`<label>${loc('国','Country')}<select data-rg-field="countryId">${options([['',loc('すべての国','All countries')],...countries],st.countryId)}</select></label>`:''}
       ${!st.fixedCity?`<label>${loc('都市・エリア','City or area')}<select data-rg-field="city">${options([['',loc('すべての都市','All cities')],...cities],st.city)}</select></label>`:''}
+      ${st.view==='guide'?`<label>${loc('本人総合評価','Personal overall rating')}<select data-rg-field="minScore">${options([['',loc('すべて','All')],['4',loc('4以上','4 or above')],['5','5 / 5']],st.minScore)}</select></label><label>${loc('並び順','Sort by')}<select data-rg-field="sort">${options([['',loc('掲載順','Journal order')],['newest',loc('訪問日の新しい順','Most recent visit')],['score',loc('高評価順','Highest rated')]],st.sort)}</select></label>`:''}
       ${st.view==='rank'?`<label>${loc('評価項目','Rating category')}<select data-rg-field="metric">${options(categories[st.kind].map(k=>[k,fields[k][L==='en'?1:0]]),st.metric)}</select></label><label>${loc('並び順','Sort by')}<select data-rg-field="order">${options([['desc',loc('高評価順','Highest rated')],['asc',loc('低評価順','Lowest rated')]],st.order)}</select></label>`:''}
       </div></details>
       <div class="rg-results">${renderResults(st)}</div>`;
@@ -150,7 +158,7 @@
     try{
       const u=new URL(location.href);u.searchParams.set('reviewsView',st.view);
       u.searchParams.delete('review');u.searchParams.delete('reviewCity');
-      for(const [k,value] of Object.entries({reviewsKind:st.kind,reviewsCountry:st.fixed?'':st.countryId,reviewsCity:st.fixedCity?'':st.city,reviewsMetric:st.view==='rank'?st.metric:'',reviewsOrder:st.view==='rank'?st.order:'',reviewsQ:st.q})){
+      for(const [k,value] of Object.entries({reviewsKind:st.kind,reviewsMin:st.minScore,reviewsSort:st.sort,reviewsCountry:st.fixed?'':st.countryId,reviewsCity:st.fixedCity?'':st.city,reviewsMetric:st.view==='rank'?st.metric:'',reviewsOrder:st.view==='rank'?st.order:'',reviewsQ:st.q})){
         if(value)u.searchParams.set(k,value);else u.searchParams.delete(k);
       }
       history.replaceState(history.state,'',u);
@@ -158,6 +166,7 @@
   }
   function redrawAll(){for(const n of document.querySelectorAll('[data-rg-state]'))draw(n,state(n))}
   function bind(){
+    document.addEventListener('toggle',e=>{const el=e.target;if(el.open&&el.matches?.('details.rg-detail')){const card=el.closest('.rg-card'),id=card?.querySelector('[data-rg-save]')?.dataset.rgSave;if(id)context.track?.('review_open',id)}},true);
     document.addEventListener('click',e=>{
       const b=e.target.closest?.('button,a'),host=b?.closest('[data-rg-state]');if(!host)return;
       const st=state(host),t=b.dataset;
@@ -179,7 +188,7 @@
       host.querySelector('[data-rg-kind][aria-pressed=true]')?.focus({preventScroll:true});
     });
     document.addEventListener('change',e=>{
-      const field=e.target.dataset?.rgField,host=e.target.closest?.('[data-rg-state]');if(!host||!['countryId','city','metric','order'].includes(field))return;
+      const field=e.target.dataset?.rgField,host=e.target.closest?.('[data-rg-state]');if(!host||!['countryId','city','metric','order','minScore','sort'].includes(field))return;
       const st=state(host);st[field]=e.target.value;st.limit=st.view==='rank'?10:6;st.item='';if(field==='countryId')st.city='';
       draw(host,st);remember(st);host.querySelector('[data-rg-field="'+field+'"]')?.focus({preventScroll:true});
     });
