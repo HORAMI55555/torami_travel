@@ -590,7 +590,7 @@ function dailyJewel(){
 let mounted=false;
 function render(){
  if(mounted&&!SSR)return;
- const reuse=!SSR&&root.querySelector('#main')&&F.t('ja','en')==='ja'&&['home','privacy','disclaimer','contact','404'].includes(page);
+ const reuse=!SSR&&document.documentElement.lang!=='en'&&root.querySelector('#main')&&F.t('ja','en')==='ja'&&['home','privacy','disclaimer','contact','404'].includes(page);
  if(reuse){
   if(page==='home'){const section=root.querySelector('#travel-drops');if(section)section.outerHTML=editorial()}
   root.querySelector('.skip-link')?.setAttribute('href',location.pathname+location.search+'#main');

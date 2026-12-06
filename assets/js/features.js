@@ -1,7 +1,7 @@
 window.TORAMI_FEATURES=function(C){
 'use strict';
 const {drops,dropUrl,paintTextures,imageAttrs,D,all,by,esc,head,card,photo,href,heart,crystalMap,mapHeading,mapZoomControls,bindMapZoom,openDialog,track,SSR,page}=C;
-let lang='ja';try{lang=new URLSearchParams(location.search).get('lang')||(!SSR&&localStorage.getItem('torami-language'))||'ja'}catch{}
+let lang='ja';try{lang=new URLSearchParams(location.search).get('lang')||(document.documentElement.lang==='en'?'en':'')||(!SSR&&localStorage.getItem('torami-language'))||'ja'}catch{}
 const t=(ja,en)=>lang==='en'?en:ja, name=d=>lang==='en'?d.en:d.ja, empty=t('未登録','Not registered');
 // Keep comparisons numeric; abbreviate only at display time.
 function compactCount(value, people=false){

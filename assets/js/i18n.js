@@ -19,7 +19,7 @@ s=s.replace(/の旅先イメージ/g,' destination artwork').replace(/の旅先�
 if(/^(?:\d+月[・\s]*)+$/.test(s.trim())){const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];s=s.replace(/(\d+)月/g,(_,n)=>months[+n-1]||n).replace(/・/g,' · ');}
 s=s.replace(/\b1 destinations\b/g,'1 destination');return s;
 }
-let language='ja';try{const q=new URLSearchParams(location.search).get('lang');language=q==='en'||q==='ja'?q:(localStorage.getItem('torami-language')==='en'?'en':'ja');}catch{}
+let language='ja';try{const q=new URLSearchParams(location.search).get('lang');language=q==='en'||q==='ja'?q:(document.documentElement.lang==='en'||localStorage.getItem('torami-language')==='en'?'en':'ja');}catch{}
 const api={text,get language(){return language},translatePage,refresh:translatePage};window.TORAMI_I18N=api;
 if(typeof document==='undefined')return;
 const pending=new Set();
@@ -44,8 +44,20 @@ function queue(records){
   }finally{pending.clear();observe()}
  });
 }
-function translatePage(){const toggle=document.getElementById('language-toggle');if(toggle){const label=language==='en'?'JP':'EN',aria=language==='en'?'Switch to Japanese':'Switch to English';if(toggle.textContent!==label)toggle.textContent=label;if(toggle.getAttribute('aria-label')!==aria)toggle.setAttribute('aria-label',aria);if(toggle.getAttribute('lang')!==(language==='en'?'ja':'en'))toggle.setAttribute('lang',language==='en'?'ja':'en');}document.documentElement.lang=language;if(language!=='en')return;
+function syncHomeMetadata(language) {
+ const alternate = document.querySelector('link[hreflang="' + language + '"][data-title]');
+ if (!alternate) return;
+ document.title = alternate.dataset.title;
+ for (const node of document.querySelectorAll('meta[property="og:title"], meta[name="twitter:title"]')) node.content = alternate.dataset.title;
+ for (const node of document.querySelectorAll('meta[name="description"], meta[property="og:description"], meta[name="twitter:description"]')) node.content = alternate.dataset.description;
+ document.querySelector('link[rel="canonical"]').href = alternate.href;
+ document.querySelector('meta[property="og:url"]').content = alternate.href;
+ document.querySelector('meta[property="og:locale"]').content = language === 'en' ? 'en_US' : 'ja_JP';
+ document.querySelector('meta[property="og:locale:alternate"]').content = language === 'en' ? 'ja_JP' : 'en_US';
+}
+function translatePage(){if(document.body.dataset.page==='home') syncHomeMetadata(language);const toggle=document.getElementById('language-toggle');if(toggle){const label=language==='en'?'JP':'EN',aria=language==='en'?'Switch to Japanese':'Switch to English';if(toggle.textContent!==label)toggle.textContent=label;if(toggle.getAttribute('aria-label')!==aria)toggle.setAttribute('aria-label',aria);if(toggle.getAttribute('lang')!==(language==='en'?'ja':'en'))toggle.setAttribute('lang',language==='en'?'ja':'en');}document.documentElement.lang=language;if(language!=='en')return;
 translateTree(document.getElementById('app')||document.body);
+if(document.body.dataset.page==='home' && document.querySelector('link[hreflang=en][data-title]'))return;
 const d=data.destinations.find(x=>x.id===document.body.dataset.destination),page=document.body.dataset.page||'home';
 const titles={boutique:'TORAMI BOUTIQUE','travel-planner':'The Jewel Travel Planner','jewel-planner':'Personalize Your Planner',reviews:'Stays & Experiences',discover:'Discover | TORAMI TRAVEL',compare:'Compare destinations | TORAMI TRAVEL',calendar:'Travel calendar | TORAMI TRAVEL',mytrip:'My Trip | TORAMI TRAVEL',personality:'Travel personality | TORAMI TRAVEL',quiz:'Travel Quiz | TORAMI TRAVEL',insights:'TORAMI INSIGHTS',privacy:'Privacy | TORAMI TRAVEL',contact:'Contact | TORAMI TRAVEL',disclaimer:'Disclaimer | TORAMI TRAVEL',city:'City guide | TORAMI TRAVEL',home:'TORAMI TRAVEL | Crystal world map & travel inspiration',destinations:'Explore 197 countries | TORAMI TRAVEL',gacha:'Travel Gacha & travel personality quiz | TORAMI TRAVEL',rankings:'Honest travel rankings | TORAMI TRAVEL',diary:'Travel Diary | TORAMI TRAVEL',about:'About TORAMI TRAVEL','404':'Page not found | TORAMI TRAVEL'};
 const title=document.body.dataset.collectionTitle?document.body.dataset.collectionTitle+' | TORAMI TRAVEL':d?d.en+' travel, photographs & personal ratings | TORAMI TRAVEL':titles[page]||'TORAMI TRAVEL';if(document.title!==title)document.title=title;
