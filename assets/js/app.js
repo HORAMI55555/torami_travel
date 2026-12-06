@@ -4,7 +4,7 @@ if(!window.TORAMI_SSR && document.body.dataset.page==='contact'){
  const modules=[];
  if(context.has('country')||context.has('review')) modules.push(import(new URL('data/content.js?v=21',document.baseURI)));
  if(context.has('review')) modules.push(import(new URL('data/travel-reviews.js?v=18',document.baseURI)));
- if(modules.length) await Promise.all(modules);
+ if(modules.length) await Promise.allSettled(modules);
 }
 const D=window.TORAMI_DATA||{destinations:[],diaries:[]},all=D.destinations,Q=new URLSearchParams(location.search),page=document.body.dataset.page||'home',root=document.getElementById('app'),SSR=!!window.TORAMI_SSR;
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -529,8 +529,9 @@ function editorial(){
 function motionAndImpressions(){
  const hero=root.querySelector('.aurora-hero');
  const cards=new Set(),timers=new Map(),seen=new Set();
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  let visible=false;
- const update=()=>hero.classList.toggle('floating',visible&&!document.hidden);
+ const update=()=>hero.classList.toggle('floating',visible&&!document.hidden&&!reduced.matches);
  const cancel=el=>{clearTimeout(timers.get(el));timers.delete(el)};
  const qualify=el=>{cancel(el);if(document.hidden||seen.has(el.dataset.drop))return;
   timers.set(el,setTimeout(()=>{if(!document.hidden){seen.add(el.dataset.drop);track('drop_impression/'+el.dataset.drop,F.t('ja','en'));watch.unobserve(el)}timers.delete(el)},1000));
@@ -543,8 +544,8 @@ function motionAndImpressions(){
  const visibility=()=>{update();cards.forEach(qualify)};
  const extra=root.querySelector('.extra-drops');
  extra?.addEventListener('toggle',()=>{const temp=extra.querySelector('template');if(extra.open&&temp){extra.querySelector('.drop-grid').append(temp.content);temp.remove();observe()}});
- const stop=()=>{watch.disconnect();timers.forEach(clearTimeout);timers.clear();cards.clear();visible=false;update();document.removeEventListener('visibilitychange',visibility)};
- const start=()=>{observe();document.addEventListener('visibilitychange',visibility)};
+ const stop=()=>{watch.disconnect();timers.forEach(clearTimeout);timers.clear();cards.clear();visible=false;update();document.removeEventListener('visibilitychange',visibility);reduced.removeEventListener('change',update)};
+ const start=()=>{visible=hero.getBoundingClientRect().bottom>0 && hero.getBoundingClientRect().top<innerHeight;update();observe();document.addEventListener('visibilitychange',visibility);reduced.addEventListener('change',update)};
  window.addEventListener('pagehide',stop);window.addEventListener('pageshow',e=>{if(e.persisted)start()});
  start();
 }
@@ -566,7 +567,7 @@ function bindContact(){
  body.value=t('ご相談内容：\n対象地域・商品：\n掲載媒体：\n希望時期：\nご予算（任意）：','Inquiry:\nDestination or product:\nPublication:\nPreferred dates:\nBudget (optional):');
  if(ref)body.value+='\n'+t('関連する旅先','Destination')+' · '+t(ref.ja,ref.en)+'\n'+new URL(href(ref),document.baseURI).href;
  const review=window.TORAMI_TRAVEL_REVIEWS?.items.find(r=>r.id===Q.get('review'));
- if(review){const dest=by(review.countryId);body.value+='\n'+t(review.name.ja,review.name.en)+'\n'+new URL(href(dest)+'?review='+encodeURIComponent(review.id),document.baseURI).href}
+ if(review){const dest=by(review.countryId);body.value+='\n'+t(review.name.ja,review.name.en)+'\n'+new URL(dest?href(dest)+'?review='+encodeURIComponent(review.id):'reviews.html',document.baseURI).href}
  update();topic.onchange=()=>{for(const b of chips.children)b.setAttribute("aria-pressed",String(b.value===topic.value));update();if(topic.value)track('service_select',topic.value)};body.oninput=update;
  for(const b of document.querySelectorAll('[data-copy]'))b.onclick=async()=>{
   const value=b.dataset.copy==='address'?email:subject()+'\n\n'+body.value;
@@ -577,7 +578,7 @@ function bindContact(){
 }
 function sisterBrand(){
  const t=F.t;
- const brands=[['photomi','PHOTOMI GALLERY','photomi-og.webp','https://horami55555.github.io/photomi_gallery/'+t('ja','en')+'/','photomi.camera25',t('レンズ越しに見つける、世界のきらめき。','Explore the world through photography.')],['horami','HORAMI CINEMA','horami-og.webp','https://horami55555.github.io/horami_cinema/index.html?lang='+t('ja','en'),'dontlookback25',t('映画の世界へ、もう一歩。','Step into the world of cinema.')]];
+ const brands=[['photomi','PHOTOMI GALLERY','photomi-aurora.webp','https://horami55555.github.io/photomi_gallery/'+t('ja','en')+'/','photomi.camera25',t('レンズ越しに見つける、世界のきらめき。','Explore the world through photography.')],['horami','HORAMI CINEMA','horami-og.webp','https://horami55555.github.io/horami_cinema/index.html?lang='+t('ja','en'),'dontlookback25',t('映画の世界へ、もう一歩。','Step into the world of cinema.')]];
  return `
 <section class="od-section wrap"><h2>${t('もっと、世界を楽しむ。','Our sister brands')}</h2><div class="od-duo">${brands.map(([id,name,img,url,ig,desc])=>`<article><a href="${url}" target="_blank" rel="noopener noreferrer" data-action="sister_click/${id}/site">${distantArt(`<img class="od-og" width="1200" height="630" decoding="async" loading="lazy" alt="${name}" src="assets/img/brands/${img}">`,'1200 / 630')}</a><h3>${name}</h3><p>${desc}</p><a href="${url}" target="_blank" rel="noopener noreferrer" data-action="sister_click/${id}/site">${t('サイトを見る','Visit site')} ↗</a> · <a href="https://www.instagram.com/${ig}/" target="_blank" rel="noopener noreferrer" data-action="sister_click/${id}/instagram">Instagram ↗</a></article>`).join('')}</div></section>`;
 }

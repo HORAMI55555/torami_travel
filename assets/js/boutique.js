@@ -74,7 +74,7 @@ window.TORAMI_BOUTIQUE = function ({t, esc, track}) {
   }
   function preview() {
     const v = profile();
-    return `<article class="bt-shell bt-preview"><header class="bt-mini"><a class="bt-kicker" href="${plannerLink}">THE JEWEL TRAVEL PLANNER</a><h1>Personalize Your Planner</h1><p>${t('名前と宝石色を選んで、3ページの手帳見本を開く。','Choose a name and a jewel tone, then open the three-page sample.')}</p></header><section class="bt-personal" id="personalize"><div id="bt-live-cover">${cover(v)}</div><form id="bt-preview-form" class="bt-form"><label>${t('表紙に入れる名前','Cover name')}<input id="bt-name" name="cover-name" autocomplete="off" maxlength="48" value="${esc(v.name)}" placeholder="${t('名前・ニックネーム','Name or nickname')}"></label><fieldset><legend>${t('表紙の色','Cover colour')}</legend><div class="bt-swatches">${themes.map(([key,en,ja])=>`<label><input type="radio" name="bt-theme" value="${key}" ${v.theme===key?'checked':''}><img src="${art}covers/planner_${key.replaceAll('-','_')}_sample.webp" alt="" width="48" height="64"><span>${t(ja,en)}</span></label>`).join('')}</div></fieldset><button class="bt-action" type="submit">${t('3ページの見本を開く','Open the three-page sample')} <span aria-hidden="true">›</span></button></form></section><section id="bt-sample" hidden></section><div class="bt-bottom"><a href="${plannerLink}">← ${t('手帳の目次','Planner contents')}</a></div></article>`;
+    return `<article class="bt-shell bt-preview"><header class="bt-mini"><a class="bt-kicker" href="${plannerLink}">THE JEWEL TRAVEL PLANNER</a><h1>Personalize Your Planner</h1><p>${t('名前と宝石色を選んで、3ページの手帳見本を開く。','Choose a name and a jewel tone, then open the three-page sample.')}</p></header><section class="bt-personal" id="personalize"><div id="bt-live-cover">${cover(v)}</div><form inert id="bt-preview-form" class="bt-form"><label>${t('表紙に入れる名前','Cover name')}<input id="bt-name" name="cover-name" autocomplete="off" maxlength="48" value="${esc(v.name)}" placeholder="${t('名前・ニックネーム','Name or nickname')}"></label><fieldset><legend>${t('表紙の色','Cover colour')}</legend><div class="bt-swatches">${themes.map(([key,en,ja])=>`<label><input type="radio" name="bt-theme" value="${key}" ${v.theme===key?'checked':''}><img src="${art}covers/planner_${key.replaceAll('-','_')}_sample.webp" alt="" width="48" height="64"><span>${t(ja,en)}</span></label>`).join('')}</div></fieldset><button class="bt-action" type="submit">${t('3ページの見本を開く','Open the three-page sample')} <span aria-hidden="true">›</span></button></form></section><section id="bt-sample" hidden></section><div class="bt-bottom"><a href="${plannerLink}">← ${t('手帳の目次','Planner contents')}</a></div></article>`;
   }
   function calendar() {
     const year = new Date().getFullYear();
@@ -104,7 +104,11 @@ window.TORAMI_BOUTIQUE = function ({t, esc, track}) {
     if (document.body.dataset.page!=='jewel-planner') return;
     const form = document.getElementById('bt-preview-form'), stage = document.getElementById('bt-sample');
     if (!form||!stage) return;
+    form.inert=false;
     let v = profile(), index=0;
+    form.elements['cover-name'].value=v.name;
+    form.elements['bt-theme'].value=v.theme;
+    document.getElementById('bt-live-cover').innerHTML=cover(v);
     const draw = () => {
       stage.innerHTML=sample(v,index)+`<button type="button" class="button soft" data-print-sample>${t('3ページをPDFに保存','Save three-page PDF')}</button>`;
     };
@@ -123,17 +127,18 @@ window.TORAMI_BOUTIQUE = function ({t, esc, track}) {
       stage.querySelector('h2').focus();
       if(typeof track==='function')track('boutique-preview');
     });
-    stage.addEventListener('click', event => {
+    stage.addEventListener('click', async event => {
       if(event.target.closest('[data-print-sample]')){
+        if(document.querySelector('.print-preview-book'))return;
         const book=document.createElement('section');book.className='print-preview-book';
         for(let i=0;i<3;i++){
           const tpl=document.createElement('template');tpl.innerHTML=sample(v,i);
-          const leaf=tpl.content.querySelector('.bt-reader');leaf.querySelectorAll('button,.bt-sample-tabs').forEach(el=>el.remove());
+          const leaf=tpl.content.querySelector('.bt-reader');leaf.querySelectorAll('.bt-turn,.bt-sample-tabs').forEach(el=>el.remove());
           book.append(leaf);
         }
         document.body.append(book);
         window.addEventListener('afterprint',()=>book.remove(),{once:true});
-        window.print();return;
+        try { await Promise.all([...book.querySelectorAll("img")].map(img=>img.decode())); window.print() } catch { book.remove(); alert(t("表紙を読み込めませんでした。もう一度お試しください。","Could not load the cover. Please try again.")) } return;
       }
       const button=event.target.closest('[data-sample-page]');
       if(!button||button.disabled) return;
