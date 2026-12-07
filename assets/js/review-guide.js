@@ -18,7 +18,7 @@
   const tr = (lang,ja,en) => lang === 'en' ? en : ja;
   const key = value => String(value || '').trim().toLocaleLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'');
   const kindText = (kind,lang) => kind === 'hotel' ? tr(lang,'宿泊','Stays') : tr(lang,'体験・ツアー','Experiences');
-  const source = () => (window.TORAMI_TRAVEL_REVIEWS?.items || []).filter(r => r.id && categories[r.kind]);
+  const source = () => (window.TORAMI_TRAVEL_REVIEWS?.items || []).filter(r => r.id && r.publication==='public' && categories[r.kind]);
   const places = () => window.TORAMI_DATA?.destinations || [];
   const country = (id,lang) => text(places().find(d => d.id === id),lang) || id;
   const cityKey = r => key(r.city?.en || r.city?.ja);
@@ -79,6 +79,7 @@
       (!st.fixed||r.countryId===st.fixed) &&
       (!st.fixedCity||[cityKey(r),key(r.city?.ja)].includes(key(st.fixedCity))));
   }
+  const compactCovers=new Set(["cambodia", "czechia", "egypt", "finland", "france", "greece", "indonesia", "italy", "japan", "mexico", "philippines", "poland", "portugal", "south-korea", "spain", "switzerland", "taiwan", "thailand", "turkey", "uae", "united-kingdom", "usa", "vietnam"]);
   function card(item,rank,st,saved){
     const L=st.lang,loc=(ja,en)=>tr(L,ja,en),city=text(item.city,L),title=text(item.name,L);
     const review=text(item.review,L),overall=score(item,'overall'),metric=score(item,st.metric);
@@ -90,10 +91,15 @@
     const sourceChecked=item.currentPrice?.checkedAt || '',priceUnit=loc(item.kind==='hotel'?'1室1泊':'1人',item.kind==='hotel'?'per room/night':'per person');
     const positive=L==="en"?item.positiveEn:item.positiveJa,caution=L==="en"?item.cautionEn:item.cautionJa;
     const details=Boolean(positive || caution || review || rates.length || current || actualURL || text(item.duration,L));
-    return `<article class="rg-card" id="review-${esc(item.id)}" data-review-card="${esc(item.id)}">
+    const place=places().find(d=>d.id===item.countryId);
+    const photo=item.photo;
+    const realPhoto=photo && /^assets\/img\/[\w./-]+$/.test(photo.src) && !photo.src.includes('..');
+    const caption=realPhoto ? text(photo.credit,L) || loc('レビュー写真','Review photo') : country(item.countryId,L)+' · '+loc('旅先イメージ／TORAMI 国別表紙','Destination illustration · TORAMI atlas');
+    const art=realPhoto ? context.imageAttrs(photo.src) : compactCovers.has(item.countryId)?`src="assets/launch/places/${esc(item.countryId)}.webp"`:place?.image&&context.imageAttrs?context.imageAttrs('assets/img/'+place.image.replace(/^assets\/img\//,'')):'';
+    return `<article class="rg-card" id="review-${esc(item.id)}" data-review-card="${esc(item.id)}">${art?`<figure class="review-scenery"><img ${art} loading="lazy" alt=""><figcaption>${esc(caption)}</figcaption></figure>` : ''}
       <header><div><small>${esc(kindText(item.kind,L))} · ${esc(country(item.countryId,L))}${city?' / '+esc(city):''}</small><h3>${rank!==null?`<span class="rg-rank" aria-label="${loc('順位','Rank')} ${rank}">${rank}</span>`:''}${esc(title)}</h3></div>
       <button type="button" data-rg-save="${esc(item.id)}" aria-label="${esc(label+' · '+title)}" aria-pressed="${saved}" title="${esc(label)}"><svg width="19" height="21" viewBox="0 0 20 23" aria-hidden="true"><path d="M10 19 3.5 12C-3 4 5-1 10 5c5-6 13-1 6.5 7Z" stroke="currentColor" fill="${saved?'currentColor':'none'}" stroke-width="1.7" stroke-linejoin="round"/></svg></button></header>
-      <div class="rg-meta">${mark===null?loc('宿泊記録 · 未評価','Stay record · Unrated'):`<span>${esc(metricName)} <b>◇ ${mark.toFixed(1)} / 5</b></span>`}${tag?`<small>${esc(tag)}</small>`:''}</div>
+      <div class="rg-meta">${mark===null?loc('宿泊記録 · 未評価','Stay record · Unrated'):`<span>${loc('本人評価','Personal rating')} · ${esc(metricName)} <b>◇ ${mark.toFixed(1)} / 5</b></span>`}${tag?`<small>${esc(tag)}</small>`:''}</div>
       ${review?`<p class="rg-review">${esc(review.length>78?review.slice(0,76)+'…':review)}</p>`:''}
       ${details?`<details class="rg-detail"${st.item===item.id?' open':''}><summary>${loc('評価・利用情報','Ratings & visit details')}</summary>
       ${review.length>78?`<p>${esc(review)}</p>`:''}
@@ -135,7 +141,7 @@
     const types=st.drop?[st.kind]:st.view==='rank'?['hotel','activity']:['all','hotel','activity'];
     const title=st.view==='saved'?loc('保存した宿・体験','Saved stays & experiences'):st.view==='rank'?loc('宿泊・体験ランキング','Stay & experience rankings'):loc('泊まった宿・旅の体験','Stays & experiences');
     return `<header class="rg-head"><div><p class="eyebrow">TORAMI TRAVEL JOURNAL</p><h2>${title}</h2></div></header>${st.item?`<button type="button" data-rg-clear-item>← ${loc('この国のレビュー一覧','All reviews in this country')}</button>`:''}
-      ${st.drop?`<p class="drop-context">${esc(context.drops.get(st.drop).en)} · ◇ 5/5 <a href="reviews.html?lang=${L}">${loc('すべてのレビュー','All reviews')} →</a></p>`:''}<label class="review-search">${loc('キーワード','Keyword')}<input type="search" data-rg-field="q" value="${esc(st.q)}" placeholder="${loc('施設・体験名で検索','Search reviews')}"></label><div class="rg-kinds" role="group" aria-label="${loc('レビュー種別','Review type')}">${types.map(k=>`<button type="button" data-rg-kind="${k}" aria-pressed="${st.kind===k}">${k==='all'?loc('すべて','All'):kindText(k,L)}</button>`).join('')}</div>
+      ${st.drop?`<p class="drop-context">${esc(context.drops.get(st.drop).en)} · ◇ 5/5 <a href="reviews.html?lang=${L}">${loc('すべてのレビュー','All reviews')} →</a></p>`:''}<label class="review-search">${loc('キーワード','Keyword')}<input type="search" data-rg-field="q" value="${esc(st.q)}" placeholder="${loc('施設・体験名で検索','Search reviews')}"></label><div class="rg-kinds" role="group" aria-label="${loc('レビュー種別','Review type')}">${types.map(k=>`<button type="button" data-rg-kind="${k}" aria-pressed="${st.kind===k}">${st.view==='guide'&&!st.fixed&&k!=='all'?`<img loading="lazy" src="assets/launch/${k==='hotel'?'stays':'experiences'}-category-144.webp" alt="">`:''}${k==='all'?loc('すべて','All'):kindText(k,L)}</button>`).join('')}</div>${st.view==='guide'&&!st.fixed?`<small>${loc('カテゴリー画像はイメージです。','Category images are illustrations.')}</small>`:''}
       <details class="review-options"${st.city||st.minScore||st.sort||st.countryId&&!st.fixed||st.view==='rank'?' open':''}><summary>${loc('絞り込み・並べ替え','Filters & sorting')}</summary><div class="rg-filters">${!st.fixed?`<label>${loc('国','Country')}<select data-rg-field="countryId">${options([['',loc('すべての国','All countries')],...countries],st.countryId)}</select></label>`:''}
       ${!st.fixedCity?`<label>${loc('都市・エリア','City or area')}<select data-rg-field="city">${options([['',loc('すべての都市','All cities')],...cities],st.city)}</select></label>`:''}
       ${st.view==='guide'?`<label>${loc('本人総合評価','Personal overall rating')}<select data-rg-field="minScore">${options([['',loc('すべて','All')],['4',loc('4以上','4 or above')],['5','5 / 5']],st.minScore)}</select></label><label>${loc('並び順','Sort by')}<select data-rg-field="sort">${options([['',loc('掲載順','Journal order')],['newest',loc('訪問日の新しい順','Most recent visit')],['score',loc('高評価順','Highest rated')]],st.sort)}</select></label>`:''}
