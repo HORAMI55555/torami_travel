@@ -15,16 +15,17 @@ window.ToramiWorld = ({all,by,href,photo,imageAttrs,esc,heart,F,drops,dropUrl,tr
   sessionStorage.removeItem('torami-world-language');
   if(bridge?.until>Date.now()&&bridge.lang===t('ja','en')&&bridge.path===location.pathname)previous=bridge;
  }catch{}
+ let any=previous?.any??false,avoid=previous?.avoid||[];
  let seed=previous?.seed||Math.random()*2147483647|0,limit=previous?.limit||12,selected=new Set(previous?.moods||[]);
- function remember(){history.replaceState({...history.state,world:{seed,limit,moods:[...selected]}},'')}
+ function remember(){history.replaceState({...history.state,world:{seed,any,avoid,limit,moods:[...selected]}},'')}
  document.getElementById('language-toggle').addEventListener('click',()=>{
   try{sessionStorage.setItem('torami-world-language',JSON.stringify({...history.state.world,until:Date.now()+5000,lang:t('en','ja'),path:location.pathname,y:scrollY}))}catch{}
  },true);
  const options=moods.map(m=>`<button data-mood="${m.id}" aria-pressed="false">${m.label}</button>`).join('');
- section.innerHTML=sectionTitle('Discover the World',t('気分から出会う、次の旅','Find a place for your mood'))+`<div class="wf-controls"><button id="wf-shuffle" class="jewel-action">↻　${t('新しい旅に出会う','Shuffle destinations')}</button><a class="jewel-action" href="discover.html#daily-jewel">Daily Jewel ↗</a></div><div class="wf-tags">${options}</div><div class="wf-status"><span role="status"></span><button id="wf-clear">${t('条件を解除','Clear filters')}</button></div><div class="wf-grid"></div><button id="wf-prev" class="jewel-action">${t('前の旅先','Previous places')}</button><button id="wf-more"  class="jewel-action">${t('もっと見る','Show more')} ＋</button>`;
+ section.innerHTML=sectionTitle('Discover the World',t('気分から出会う、次の旅','Find a place for your mood'))+`<div class="wf-controls"><button id="wf-shuffle" class="jewel-action">↻　${t('新しい旅に出会う','Shuffle destinations')}</button><a class="jewel-action" href="discover.html#daily-jewel">Daily Jewel ↗</a></div><div class="wf-tags">${options}</div><div class="wf-status jc"><label>${t("条件","Match")}<select id="wf-logic"><option value="all">${t("すべてに一致","All")}</option><option value="any">${t("いずれかに一致","Any")}</option></select></label><span role="status"></span><button id="wf-clear">${t('条件を解除','Clear filters')}</button></div><div class="wf-grid"></div><button id="wf-prev" class="jewel-action">${t('前の旅先','Previous places')}</button><button id="wf-more"  class="jewel-action">${t('もっと見る','Show more')} ＋</button>`;
  anchor.after(section);
  const $=s=>section.querySelector(s),grid=$('.wf-grid');
- const groups={country:[],city:[],album:[],review:[],drop:[]};
+ const groups={country:[],city:[],album:[],photo:[],review:[],drop:[]};
  function add(k,id,d,title,sub,url,src){
   if(d?.image||src)groups[k].push({id:k+':'+id,d,title,sub,url,src,image:src||d.image,k});
  }
@@ -35,6 +36,9 @@ window.ToramiWorld = ({all,by,href,photo,imageAttrs,esc,heart,F,drops,dropUrl,tr
  }
  for(const a of window.TORAMI_ALBUMS||[])if(a.published&&a.cover&&by(a.countryId))
   add('album',a.id,by(a.countryId),t(a.title,a.titleEn||a.cityEn),'Travel Stories','diary.html?'+new URLSearchParams({country:a.countryId,city:a.cityKey}),a.cover);
+ for(const a of window.TORAMI_ALBUMS||[])if(a.published&&by(a.countryId)){
+  for(const p of a.photos||[])if(p.src&&p.src!==a.cover)add('photo',a.id+'/'+p.id,by(a.countryId),t(p.caption,p.captionEn)||t(a.title,a.titleEn),t('旅の写真','Travel photograph'),'diary.html?'+new URLSearchParams({country:a.countryId,city:a.cityKey,album:a.id,photo:p.id}),p.src)
+ }
  for(const r of window.TORAMI_TRAVEL_REVIEWS?.items||[])if(r.publication==='public'&&by(r.countryId)){
   const d=by(r.countryId);
   add('review',r.id,d,t(r.name.ja,r.name.en)||r.name.ja,(r.kind==='hotel'?'Stay':'Experience')+' · '+t(d.ja,d.en)+(r.photo?'':t('のイメージ',' illustration')),href(d)+'?review='+encodeURIComponent(r.id)+'#review-'+encodeURIComponent(r.id),r.photo?.src);
@@ -52,11 +56,14 @@ window.ToramiWorld = ({all,by,href,photo,imageAttrs,esc,heart,F,drops,dropUrl,tr
    const a=queues[k]=list.slice();
    for(let i=a.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
   }
-  const result=[],slots=['country','city','album','country','drop','city','country','review','country','city','country','country'];
+  for(const q of Object.values(queues))q.sort((a,b)=>Number(avoid.includes(b.d.id))-Number(avoid.includes(a.d.id)));
+  const result=[],slots=['country','city','album','country','drop','city','country','review','country','city','photo','country'];
   while(Object.values(queues).some(a=>a.length))for(const k of slots){
    const q=queues[k];if(!q.length)continue;
    let i=q.length-1;
-   while(i>0&&result.slice(-5).some(x=>x.image===q[i].image))i--;
+   const repeat=x=>result.slice(-4).some(o=>o.image===x.image||(o.d.parentId||o.d.id)===(x.d.parentId||x.d.id));
+   while(i>0&&repeat(q[i]))i--;
+   if(repeat(q[i])&&Object.values(queues).some(z=>z.some(x=>!repeat(x))))continue;
    result.push(q.splice(i,1)[0]);
   }
   return result;
@@ -80,7 +87,8 @@ window.ToramiWorld = ({all,by,href,photo,imageAttrs,esc,heart,F,drops,dropUrl,tr
  window.addEventListener('pageshow',e=>{if(e.persisted)observeArt()});
  function draw(){
   near?.disconnect();
-  const rows=list.filter(x=>moods.every(m=>!selected.has(m.id)||x.k!=='drop'&&m.test(x.d)));
+  const active=moods.filter(m=>selected.has(m.id));
+  const rows=list.filter(x=>!active.length||x.k!=='drop'&&active[any?'some':'every'](m=>m.test(x.d)));
   for(let i=1;i<rows.length;i++)if(rows[i].image===rows[i-1].image){
    const j=rows.findIndex((x,j)=>j>i&&x.image!==rows[i].image);
    if(j>0)[rows[i],rows[j]]=[rows[j],rows[i]];
@@ -96,20 +104,26 @@ window.ToramiWorld = ({all,by,href,photo,imageAttrs,esc,heart,F,drops,dropUrl,tr
   section.querySelectorAll('[data-mood]').forEach(b=>b.setAttribute('aria-pressed',selected.has(b.dataset.mood)));
   remember();
  }
+ $('#wf-logic').value=any?'any':'all';
+ $('#wf-logic').onchange=e=>{any=e.target.value==='any';limit=12;draw();track('mood_filter',any?'any':'all')};
  section.onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.id==='wf-prev'){limit=Math.max(12,limit-48);draw();section.scrollIntoView({block:'start'});return}
   if(b.id==='wf-more'){
-   limit+=12;draw();
-   const next=grid.querySelector('div:first-child article:nth-last-child('+(small.matches?6:4)+') a')||grid.querySelector('article:last-child a');
+   const firstNew=limit;limit+=12;draw();
+   const next=grid.querySelector('div:first-child article:nth-child('+(1+(firstNew-offset)/(small.matches?2:3))+') a')||grid.querySelector('article:last-child a');
    next?.focus({preventScroll:true});next?.scrollIntoView({block:'start'});return
   }
-  if(b.id==='wf-shuffle'){seed=(Math.random()*2147483647)|0;list=order();track('discover_shuffle')}
+  if(b.id==='wf-shuffle'){
+   const ids=new Set([...grid.querySelectorAll('article')].map(e=>e.dataset.worldId));
+   avoid=list.filter(x=>ids.has(x.id)).map(x=>x.d.id);
+   seed=(Math.random()*2147483647)|0;list=order();track('discover_shuffle')}
   else if(b.id==='wf-clear')selected.clear();
   else if(b.dataset.mood){const key=b.dataset.mood;selected.has(key)?selected.delete(key):selected.add(key);track('mood_filter',key)}
   else return;
   limit=12;draw();
  };
  draw();
+ if(window.IntersectionObserver){const observer=new IntersectionObserver(items=>{if(items.some(e=>e.isIntersecting)){track('world_feed_view');observer.disconnect()}});observer.observe(section)}
  if(previous?.y)requestAnimationFrame(()=>scrollTo({top:previous.y,behavior:'instant'}));
 };

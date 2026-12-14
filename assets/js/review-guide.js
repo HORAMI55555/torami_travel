@@ -90,7 +90,7 @@
     const tag=typeof item.period==='string' && /^[\d.\s\-–/〜~年月日]+$/.test(item.period) && (L==='ja'||!/[年月日]/.test(item.period)) ? item.period : item.date;
     const sourceChecked=item.currentPrice?.checkedAt || '',priceUnit=loc(item.kind==='hotel'?'1室1泊':'1人',item.kind==='hotel'?'per room/night':'per person');
     const positive=L==="en"?item.positiveEn:item.positiveJa,caution=L==="en"?item.cautionEn:item.cautionJa;
-    const details=Boolean(positive || caution || review || rates.length || current || actualURL || text(item.duration,L));
+    const details=Boolean(item.wouldReturnJa||item.pastPrice||positive || caution || review || rates.length || current || actualURL || text(item.duration,L));
     const place=places().find(d=>d.id===item.countryId);
     const photo=item.photo;
     const realPhoto=photo && /^assets\/img\/[\w./-]+$/.test(photo.src) && !photo.src.includes('..');
@@ -102,9 +102,14 @@
       <div class="rg-meta">${mark===null?loc('宿泊記録 · 未評価','Stay record · Unrated'):`<span>${loc('本人評価','Personal rating')} · ${esc(metricName)} <b>◇ ${mark.toFixed(1)} / 5</b></span>`}${tag?`<small>${esc(tag)}</small>`:''}</div>
       ${review?`<p class="rg-review">${esc(review.length>78?review.slice(0,76)+'…':review)}</p>`:''}
       ${details?`<details class="rg-detail"${st.item===item.id?' open':''}><summary>${loc('評価・利用情報','Ratings & visit details')}</summary>
+      <div class="jc jc-line">${window.journeyLinks?.(item.countryId,item.id)||''}<button class="jc-btn" data-rg-pair="${esc(item.id)}">${loc('この記録と比較','Compare with…')}</button></div>
       ${review.length>78?`<p>${esc(review)}</p>`:''}
       ${positive?`<p><strong>${loc("良かった点","What worked")}</strong><br>${esc(positive)}</p>`:''}
       ${caution?`<p><strong>${loc("気になった点","Worth knowing")}</strong><br>${esc(caution)}</p>`:''}
+      ${item.wouldReturnJa?`<p><strong>${loc('また利用したい？','Would I return?')}</strong> · ${esc(loc(item.wouldReturnJa,{'はい':'Yes','いいえ':'No','未定':'Undecided'}[item.wouldReturnJa]||item.wouldReturnJa))}</p>`:''}
+      ${money(item.pastPrice,L)?`<p>${loc('利用時の支払額','Paid at the time')} · ${esc(money(item.pastPrice,L))}</p>`:''}
+      ${text(item.bestFor,L)?`<p>${loc('こんな人に','Best for')} · ${esc(text(item.bestFor,L))}</p>`:''}
+      ${(window.TORAMI_ALBUMS||[]).filter(a=>a.published&&a.countryId===item.countryId).slice(0,2).map(a=>`<p><a href="diary.html?${new URLSearchParams({country:a.countryId,city:a.cityKey,album:a.id,lang:L})}">${loc('同じ国の旅行記','Stories from this country')} · ${esc(loc(a.title,a.titleEn||a.title))}</a></p>`).join('')}
       ${rates.length?`<dl class="rg-ratings">${rates.map(k=>`<div><dt>${esc(text({ja:fields[k][0],en:fields[k][1]},L))}</dt><dd>◇ ${score(item,k)} / 5</dd></div>`).join('')}</dl>`:''}
       ${text(item.duration,L)?`<p>${loc('所要時間','Duration')} · ${esc(text(item.duration,L))}</p>`:''}
       ${current?`<p><strong>${loc('参考料金','Reference price')} · ${esc(current)} / ${esc(priceUnit)}</strong><small>${esc([sourceChecked,text(item.currentPrice.conditions,L)].filter(Boolean).join(' · '))}</small></p>`:''}
@@ -176,6 +181,17 @@
     document.addEventListener('click',e=>{
       const b=e.target.closest?.('button,a'),host=b?.closest('[data-rg-state]');if(!host)return;
       const st=state(host),t=b.dataset;
+      if(t.rgPair){
+        const list=source(),r=list.find(x=>x.id===t.rgPair);if(!r)return;
+        const L=st.lang,loc=(j,e)=>tr(L,j,e),dialog=document.createElement('dialog');
+        dialog.className='jc jc-panel';dialog.style.cssText='max-width:min(94vw,660px);margin:auto;color:#14445a';
+        dialog.innerHTML=`<form method="dialog"><button class="jc-btn">${loc('閉じる','Close')}</button></form><h3>${esc(text(r.name,L))}</h3><select aria-label="${loc('比較相手','Compare with')}">${list.filter(x=>x.kind===r.kind&&x.id!==r.id).map(x=>`<option value="${esc(x.id)}">${esc(text(x.name,L))}</option>`).join('')}</select><div></div>`;
+        const s=dialog.querySelector('select');
+        (s.onchange=()=>{const other=list.find(x=>x.id===s.value);if(!other)return;
+         dialog.querySelector('div').innerHTML=`<p>${loc('本人評価（5点満点）','Personal ratings / 5')}</p><table><thead><tr><th></th>${[r,other].map(x=>'<th>'+esc(text(x.name,L))+'</th>').join('')}</tr></thead><tbody>${categories[r.kind].map(k=>`<tr><th>${esc(fields[k][L==='en'?1:0])}</th><td>${score(r,k)??'—'}</td><td>${score(other,k)??'—'}</td></tr>`).join('')}</tbody></table>`
+        })();
+        document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();context.track?.('compare_use');return
+      }
       if(t.rgBooking){context.track?.('review_booking_link',t.rgBooking);return}
       if(t.rgSave){
         const adding=!savedIDs().has(t.rgSave);

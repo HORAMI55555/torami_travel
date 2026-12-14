@@ -14,11 +14,100 @@ function photoRows(){
 const f=$('photo-edit-list');f.innerHTML=photos.map((p,i)=>`<div class="photo-edit"><img src="${esc(p.preview||p.src)}" alt="写真${i+1}"><label>写真の説明（alt）<input data-alt="${i}" value="${esc(p.alt)}"></label><label>写真へのひと言<input data-caption="${i}" value="${esc(p.caption)}"></label><button type="button" data-remove-photo="${i}" aria-label="写真${i+1}をこの記録から外す">×</button></div>`).join('');f.querySelectorAll('[data-alt]').forEach(x=>x.oninput=()=>photos[+x.dataset.alt].alt=x.value);f.querySelectorAll('[data-caption]').forEach(x=>x.oninput=()=>photos[+x.dataset.caption].caption=x.value);f.querySelectorAll('[data-remove-photo]').forEach(x=>x.onclick=()=>{photos.splice(+x.dataset.removePhoto,1);photoRows()})}
 function resetDiary(){activeDiary=null;photos=[];$('diary-editor').reset();$('edit-diary').value='';photoRows()}
 $('new-diary').onclick=resetDiary;$('edit-diary').onchange=()=>{const s=data.diaries.find(x=>x.id===$('edit-diary').value);if(!s){resetDiary();return}activeDiary=s.id;const f=$('diary-editor');for(const k of ['country','title','date','caption','body'])f.elements[k].value=s[k]||'';f.elements.emotions.value=(s.emotions||[]).join(', ');f.elements.published.checked=!!s.published;photos=s.photos.map(p=>({...p,preview:files.has(p.src)?previewURL(files.get(p.src)):p.src}));photoRows()};
-$('diary-photos').onchange=async e=>{const selected=[...e.target.files];for(const file of selected){if(!['image/jpeg','image/png','image/webp'].includes(file.type)){note('JPEG・PNG・WebPを選んでください。');continue}const id=crypto.randomUUID(),extension=file.type==='image/jpeg'?'jpg':file.type.split('/')[1],src='assets/img/diary/'+id+'.'+extension;files.set(src,file);photos.push({src,alt:'',caption:'',preview:previewURL(file)})}photoRows();e.target.value='';};
+$('diary-photos').onchange=async e=>{const selected=[...e.target.files];for(const file of selected){if(!['image/jpeg','image/png','image/webp'].includes(file.type)){note('JPEG・PNG・WebPを選んでください。');continue}try{
+ const im=new Image(),url=URL.createObjectURL(file);im.src=url;
+ try{await im.decode()}finally{URL.revokeObjectURL(url)}
+ const canvas=document.createElement('canvas'),scale=Math.min(1,1600/Math.max(im.width,im.height));
+ canvas.width=Math.max(1,Math.round(im.width*scale));canvas.height=Math.max(1,Math.round(im.height*scale));
+ canvas.getContext('2d').drawImage(im,0,0,canvas.width,canvas.height);
+ const out=await new Promise(ok=>canvas.toBlob(ok,'image/webp',.87));
+ const compressed=out&&out.type==='image/webp'&&out.size<file.size?out:file;
+ const id=crypto.randomUUID(),extension=compressed.type==='image/jpeg'?'jpg':compressed.type.split('/')[1],src='assets/img/diary/'+id+'.'+extension;files.set(src,compressed);photos.push({src,alt:'',caption:'',preview:previewURL(compressed)})
+ }catch{note('写真を読み込めませんでした')}}photoRows();e.target.value='';};
 $('diary-editor').onsubmit=e=>{e.preventDefault();const f=e.currentTarget,v=n=>f.elements[n].value.trim();if(f.elements.published.checked&&!photos.length){note('公開する日記には写真を追加してください。');return}const s={id:activeDiary||'diary-'+crypto.randomUUID(),country:v('country'),title:v('title'),date:v('date'),caption:v('caption'),body:v('body'),emotions:v('emotions').split(',').map(x=>x.trim()).filter(Boolean),published:f.elements.published.checked,photos:photos.map(({src,alt,caption})=>({src,alt:alt||v('title'),caption}))};const i=data.diaries.findIndex(x=>x.id===s.id);if(i>=0)data.diaries[i]=s;else data.diaries.push(s);activeDiary=s.id;const country=$('edit-country').value;options();$('edit-country').value=country;$('edit-diary').value=s.id;f.elements.country.value=s.country;dirty=true;note('日記の変更を反映しました。写真を含む更新用ZIPを書き出してください。');};
 $('import-content').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const text=await f.text();const next=JSON.parse(text.replace(/^\s*window\.TORAMI_DATA\s*=\s*/,'').replace(/;\s*$/,''));if(next.version!==3||!Array.isArray(next.destinations)||!Array.isArray(next.diaries))throw Error();if(next.destinations.length!==data.destinations.length)throw Error();data=next;files=new Map();options();showCountry();resetDiary();dirty=false;note('データを読み込みました。既存の写真ファイルはGitHub上の同じ場所に残してください。');}catch{note('対応したcontent.jsではありません。元のデータは変更していません。')}e.target.value=''};
 // Small, dependency-free ZIP writer. Files are stored without modifying their bytes.
 const crcTable=Array.from({length:256},(_,n)=>{let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;return c>>>0});const crc=b=>{let c=0xffffffff;for(let n of b)c=crcTable[(c^n)&255]^(c>>>8);return (c^0xffffffff)>>>0};const u16=(a,p,n)=>new DataView(a.buffer).setUint16(p,n,true),u32=(a,p,n)=>new DataView(a.buffer).setUint32(p,n,true);
 async function zip(entries){let chunks=[],central=[],offset=0;for(const [name,blob] of entries){const b=new Uint8Array(await blob.arrayBuffer()),n=new TextEncoder().encode(name),checksum=crc(b),h=new Uint8Array(30);u32(h,0,0x04034b50);u16(h,4,20);u16(h,6,0x800);u32(h,14,checksum);u32(h,18,b.length);u32(h,22,b.length);u16(h,26,n.length);chunks.push(h,n,b);const c=new Uint8Array(46);u32(c,0,0x02014b50);u16(c,4,20);u16(c,6,20);u16(c,8,0x800);u32(c,16,checksum);u32(c,20,b.length);u32(c,24,b.length);u16(c,28,n.length);u32(c,42,offset);central.push(c,n);offset+=30+n.length+b.length;}const centralSize=central.reduce((n,a)=>n+a.length,0),end=new Uint8Array(22);u32(end,0,0x06054b50);u16(end,8,entries.length);u16(end,10,entries.length);u32(end,12,centralSize);u32(end,16,offset);return new Blob([...chunks,...central,end],{type:'application/zip'})}
+
+/* Studio only: explicit single-record diff export. No network writes. */
+const desk=document.createElement('details');
+desk.className='jc jc-panel';desk.id='release-desk';
+desk.innerHTML=`<summary>Publication Studio　／　データ編集・公開前チェック</summary>
+<p>この画面の編集はブラウザ内だけです。既存の国・旅行記フォームとは別に、公開済みファイルから1件ずつ差分を作成します。未公開の写真や個人情報は登録しないでください。</p>
+<div class="jc-grid"><label>データ<select id="ds-type"></select></label><label>対象<select id="ds-row"></select></label><label>公開区分<select id="ds-state"><option>下書き</option><option>公開保留</option><option>公開用</option></select></label></div>
+<label>日英データ · JSON<textarea id="ds-editor" rows="13" style="width:100%;font:16px/1.5 monospace"></textarea></label>
+<div class="jc-line"><button id="ds-preview">検証・差分を見る</button><button id="ds-draft">下書き保存</button><label>下書き再開<input id="ds-file" type="file" accept=".json"></label><button class="precious" id="ds-package" disabled>公開用 ZIP</button></div>
+<p role="status" id="ds-msg"></p><div id="ds-view"></div><pre style="white-space:pre-wrap;overflow-wrap:anywhere" id="ds-diff"></pre>`;
+$('studio-status').after(desk);
+const kinds=[
+ ['都市・特集タグ・出典','content','TORAMI_DATA','destinations',null],
+ ['宿泊・体験','travel-reviews','TORAMI_TRAVEL_REVIEWS','items',{id:'',countryId:'',name:{ja:'',en:''},city:{ja:'',en:''},kind:'hotel',date:'',publication:'public',ratings:{},rating:null,review:{ja:'',en:''}}],
+ ['アルバム','albums','TORAMI_ALBUMS','',{id:'',countryId:'',title:'',titleEn:'',cover:'',cityKey:'',cityJa:'',cityEn:'',date:'',published:true,photos:[]}],
+ ...['metrics','series','reports','embeds'].map((k,i)=>['Insights · '+k,'insights','TORAMI_INSIGHTS',k,[{id:'',label:'',labelEn:'',value:null,unit:'',period:'',definition:'',definitionEn:'',source:'',updatedAt:''},{id:'',title:'',titleEn:'',points:[],period:'',unit:'',definition:'',source:'',updatedAt:''},{title:'',titleEn:'',url:'',source:'',updatedAt:''},{title:'',url:''}][i]])
+];
+const typ=$('ds-type'),row=$('ds-row'),status=$('ds-state'),editor=$('ds-editor'),msg=$('ds-msg'),pkg=$('ds-package'),dump=x=>JSON.stringify(x,null,2);
+const config=()=>kinds[typ.selectedIndex],rows=()=>{const [,,key,part]=config();return part?window[key][part]:window[key]};
+function clear(){pkg.disabled=true;$('ds-diff').textContent=msg.textContent=$('ds-view').textContent=''}
+function loadRow(){clear();status.selectedIndex=0;editor.value=dump(rows()[+row.value]||config()[4])}
+typ.innerHTML=kinds.map(([l],i)=>`<option value="${i}">${l}</option>`).join('');
+typ.onchange=()=>{row.innerHTML=(config()[4]?'<option value="-1">新規</option>':'')+rows().map((x,i)=>`<option value="${i}">${esc(x.ja||x.name?.ja||x.title||x.label||x.id)}</option>`).join('');loadRow()};
+row.onchange=loadRow;typ.onchange();editor.oninput=status.onchange=clear;
+const dl=(name,blob)=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),15000)};
+$('ds-draft').onclick=()=>dl('torami-draft.json',new Blob([dump({kind:typ.value,index:row.value,body:editor.value,state:status.selectedIndex===1?1:0})],{type:'application/json'}));
+$('ds-file').onchange=async e=>{try{const x=JSON.parse(await e.target.files[0].text());if(!kinds[x.kind]||typeof x.body!=='string')throw Error();typ.value=x.kind;typ.onchange();row.value=x.index;if(!row.value)throw Error();loadRow();editor.value=x.body;status.selectedIndex=x.state===1?1:0}catch{pkg.disabled=true;msg.textContent='下書きを読み込めませんでした'}e.target.value=''};
+const validId=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]+$/.test(x);
+const fail=m=>{throw Error(m)};
+function inspect(){
+ const [,,key,part,template]=config(),i=Number(row.value),before=rows()[i],x=JSON.parse(editor.value,(k,v)=>['constructor','prototype','__proto__'].includes(k)?fail('使用できないキーです'):v);
+ if(!x||Array.isArray(x)||typeof x!=='object'||(!before&&!template))fail('対象を確認してください');
+ if(before?.id&&x.id!==before.id)fail('既存IDは変更できません');
+ if((template||before).id!==undefined&&(!validId(x.id)||rows().some((v,j)=>i!==j&&x.id===v.id)))fail('IDが空か重複しています');
+ const allowed=Object.keys(template||before);
+ for(const k of allowed)if(!(k in x))fail('必須項目 '+k);
+ if(x.source!==undefined&&key==='TORAMI_INSIGHTS'&&(!x.source||!x.updatedAt||!isFinite(Date.parse(x.updatedAt))))fail('出典URLと更新日が必要です');
+ if(['metrics','series'].includes(part)&&(!x.period||!x.unit||!x.definition))fail('期間・単位・定義が必要です');
+ if(part==='metrics'&&(!x.label||!x.labelEn||!Number.isFinite(x.value)))fail('日英名称と数値が必要です');
+ if(part==='series'&&(!x.points?.length||!x.points.every(p=>p.label&&Number.isFinite(p.value))))fail('時系列のラベルと数値が必要です');
+ if(['reports','embeds'].includes(part)&&(!x.title||!x.url))fail('タイトル・URLが必要です');
+ if(['items',''].includes(part)&&!window.TORAMI_DATA.destinations.some(d=>d.id===x.countryId))fail('国IDを確認してください');
+ if(part==='items'&&(!x.name?.ja||!x.name?.en||!x.date||!['hotel','activity'].includes(x.kind)||x.publication!=='public'))fail('名称・利用日・種類・公開状態を確認してください');
+ if(part==='destinations'&&(!x.ja||!x.en||!Array.isArray(x.tags)||!Array.isArray(x.cities)||new Set(x.cities.map(v=>v.id)).size!==x.cities.length||x.cities.some(c=>!validId(c.id)||!c.nameEn||!c.nameJa)))fail('都市ごとに固有のid・nameJa・nameEnが必要です');
+ if(!part&&(!x.title||!x.titleEn||!x.cover||!x.published||!x.photos?.length||x.photos.some(y=>!y.src||!validId(y.id))||new Set(x.photos.map(y=>y.id)).size!==x.photos.length))fail('写真・表紙・ID・公開状態を確認してください');
+ if(x.ratings&&Object.values(x.ratings).some(v=>v!==null&&!(Number.isFinite(v)&&v>=0&&v<=5)))fail('評価は0〜5またはnull');
+ const paths=new Set();
+ function check(o){for(const [k,v] of Object.entries(o)){
+  if(v&&typeof v==='object'){check(v);continue}
+  if(typeof v!=='string'||!v)continue;
+  if(/[<>]/.test(v)||/^(javascript|data):/i.test(v))fail('HTMLは入力できません');
+  if(/url$|^source$/i.test(k)&&(!v.startsWith('https://')||!new URL(v).hostname))fail('リンクはhttpsのURLを指定してください');
+  if(['src','image','cover'].includes(k)){const path=v.startsWith('assets/')?v:'assets/img/'+v;if(!/^assets\/[a-zA-Z0-9_./-]+\.(webp|png|jpe?g)$/i.test(path)||path.includes('..'))fail('画像パスを確認してください');paths.add(path)}
+ }}
+ check(x);
+ const changes=Object.keys({...before,...x}).filter(k=>dump(before?.[k])!==dump(x[k]));
+ if(!changes.length)fail('変更がありません');
+ return {x,before,changes,paths}
+}
+$('ds-preview').onclick=async()=>{
+ clear();try{
+ const input=[typ.value,row.value,editor.value,status.value].join('\n'),{x,before,changes,paths}=inspect();
+ for(const path of paths)if(!(await fetch(path,{method:'HEAD'})).ok)fail('画像が見つかりません '+path);
+ if(input!==[typ.value,row.value,editor.value,status.value].join('\n'))return;
+ $('ds-diff').textContent=changes.map(k=>k+'\\n− '+dump(before?.[k])+'\\n＋ '+dump(x[k])).join('\\n').replaceAll('\\n','\n');
+ $('ds-view').innerHTML=`<article class="jc-tile"><strong>${esc(x.name?.ja||x.label||x.title||x.ja)}</strong><p>${esc(x.review?.ja||x.lineJa||x.definition||x.value)}</p>${paths.size?'<img style="max-width:190px" src="'+esc([...paths][0])+'">':''}</article>`;
+ pkg.disabled=status.selectedIndex!==2;msg.textContent='検証済み · '+changes.length+'項目 / '+status.value+'（外部URLは形式のみ）';
+ }catch(e){msg.textContent=e.message}
+};
+pkg.onclick=async()=>{
+ try{
+ if(pkg.disabled||status.selectedIndex!==2)return;
+ const [,file,key,part]=config(),{x}=inspect(),out=structuredClone(window[key]),arr=part?out[part]:out;
+ if(row.value==='-1')arr.push(x);else arr[Number(row.value)]=x;
+ const code='window.'+key+'='+JSON.stringify(out)+';\n';
+ dl('torami-'+file+'.zip',await zip([['data/'+file+'.js',new Blob([code])]]))
+ }catch(e){msg.textContent=e.message}
+};
+
+
 $('export-content').onclick=async()=>{const button=$('export-content');button.disabled=true;try{const js='window.TORAMI_DATA='+JSON.stringify(data,null,2)+';\n',entries=[['data/content.js',new Blob([js],{type:'text/javascript'})]];const used=new Set(data.diaries.flatMap(s=>s.photos.map(p=>p.src)));for(const [name,file] of files)if(used.has(name))entries.push([name,file]);const blob=await zip(entries),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='torami-content-update.zip';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),20000);dirty=false;note('更新用ZIPを作成しました。ダウンロードできたことを確認し、中のdataとassetsをGitHubの同じ場所へ追加・上書きしてください。');}catch{note('書き出せませんでした。この画面を閉じず、もう一度お試しください。')}finally{button.disabled=false}};window.addEventListener('beforeunload',e=>{if(dirty||files.size){e.preventDefault();e.returnValue=''}});options();showCountry();
 })();

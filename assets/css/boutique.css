@@ -558,3 +558,5 @@
  .bt-store .bt-products .bt-product-copy .bt-sub{font-size:12px}
  .bt-how ol{grid-template-columns:1fr 1fr}
 }
+
+.bt-editions{max-width:810px;margin:24px auto}.bt-editions details+details{border-top:1px solid #39708333}.bt-editions p{margin-block:12px;line-height:1.8}.bt-editions summary{padding:12px 0;font-weight:500}
