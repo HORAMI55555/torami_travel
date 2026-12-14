@@ -21,12 +21,7 @@
   --shadow:var(--jewel-shadow);
 }
 @media screen {
-  html {background:#bde5ed}
   body {color:var(--text)}
-  body::before {
-    background:linear-gradient(#d9efeb0d,#d4e9e555),url('../img/jewel-atmosphere.png') center top/cover no-repeat;
-  }
-
   body .site-header {
     position:relative;isolation:isolate;z-index:32;
     padding:4px max(6px,env(safe-area-inset-right,0px)) 4px max(6px,env(safe-area-inset-left,0px));
@@ -168,16 +163,6 @@
   .site-header .money-selector select {min-width:84px}
 }
 @media screen and (max-width:850px),screen and (hover:none) and (pointer:coarse) {
-  /* A single image anchored outside the scroller covers both mobile toolbar states. */
-  
-  body::before,body::after {display:none!important;content:none!important;background:none!important}
-  #app>.mobile-backdrop,body[data-page=home] #app>.mobile-backdrop {
-    display:block;position:fixed;z-index:-1;inset:0 0 auto;
-    top:calc(-64px - env(safe-area-inset-top,0px));width:100%;max-width:none;
-    height:calc(100vh + 128px);
-    height:calc(100lvh + 128px + env(safe-area-inset-top,0px) + env(safe-area-inset-bottom,0px));
-    object-fit:cover;object-position:50% 49%;pointer-events:none;transform:translateZ(0);
-  }
   body .site-header {padding-top:max(4px,env(safe-area-inset-top,0px))}
 }
 @media screen and (max-width:420px) {

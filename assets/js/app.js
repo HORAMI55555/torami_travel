@@ -345,7 +345,7 @@ function moodShelf(){
  const items=[['','すべて','All'],...themes.map(([id,en,ja])=>[id,ja,en])];
  return `<div id="themes" class="mood-chips" aria-label="${F.t('テーマ','Themes')}">${items.map(([id,ja,en])=>`<button type="button" data-mood="${id}" aria-pressed="${(Q.get('theme')||'')===id}">${F.t(ja,en)}</button>`).join('')}</div>`;
 }
-function destinations(){return `${head('Destinations','写真から、次の旅へ。','197カ国から旅先を探す。')}<section class="wrap page-body"><form id="directory-form" class="directory-filters glass"><label class="search-field"><span>${F.t("検索","Search")}</span><input id="country-query" type="search" placeholder="${F.t('国・都市・写真・宿・体験','Country, city, photo, stay or activity')}" aria-label="旅先を検索" value="${esc(Q.get('q')||'')}"></label>${moodShelf()}<details class="directory-details"${Q.has("sort")||Q.has("region")||Q.has("collection")||(Q.has("drop")||document.body.dataset.collection)?" open":""}><summary>${F.t("絞り込み・並べ替え","Filters & sorting")}</summary><div class="filter-selects"><label>地域<select id="country-region">${Object.entries(reg).map(([k,v])=>`<option value="${k}" ${Q.get('region')===k?'selected':''}>${v}</option>`).join('')}</select></label><label class="mood-select-fallback">旅の気分<select id="country-theme"><option value="">すべての気分</option>${themes.map(([k,en,j])=>`<option value="${k}" ${Q.get('theme')===k?'selected':''}>${j}</option>`).join('')}</select></label><label>表示する旅先<select id="country-collection">${[['all','すべての旅先'],['visited','トラみちゃんの訪問先']].map(([k,j])=>`<option value="${k}" ${Q.get('collection')===k?'selected':''}>${j}</option>`).join('')}</select></label></div><label>${F.t("並び順","Sort by")}<select id="directory-sort"><option value="default">${F.t("おすすめ順","Editorial picks")}</option><option value="name" ${Q.get("sort")==="name"?"selected":""}>${F.t("名前順","Name")}</option></select></label><div class="filter-bottom"><p>テーマは旅先を見つけるためのイメージ分類です。</p><button type="reset" class="text-button">条件をリセット</button></div></details></form><div id="od-matches"></div><div class="list-meta"><p id="directory-count" role="status">${all.length}件の旅先</p><h2 id="directory-title">${esc(activeDrop?.en||'Explore the World')}</h2></div><div class="destination-grid" id="destination-grid">${editOrder(activeDrop?all.filter(activeDrop.test):all).slice(0,18).map(card).join('')}</div><div class="load-more-row"><button id="load-more" class="button soft">もっと旅先を見る ＋</button></div><p class="saved-explanation">♡はこのブラウザだけに保存されます。ログイン不要・ほかの端末とは同期しません。</p><p class="fine-print">${F.t('国別表紙は旅先のイメージビジュアルです。','Country covers are destination visuals.')} <a href="about.html#image-info">${F.t('画像について','About the images')}</a></p></section>`;}
+function destinations(){return `${head('Destinations','写真から、次の旅へ。','197カ国から旅先を探す。')}<section class="wrap page-body"><form id="directory-form" class="directory-filters glass"><label class="search-field"><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input id="country-query" type="search" placeholder="${F.t('国・都市・写真・宿・体験','Country, city, stay or tour')}" aria-label="旅先を検索" value="${esc(Q.get('q')||'')}"></label>${moodShelf()}<details class="directory-details"${Q.has("sort")||Q.has("region")||Q.has("collection")||(Q.has("drop")||document.body.dataset.collection)?" open":""}><summary>${F.t("絞り込み・並べ替え","Filters & sorting")}</summary><div class="filter-selects"><label>地域<select id="country-region">${Object.entries(reg).map(([k,v])=>`<option value="${k}" ${Q.get('region')===k?'selected':''}>${v}</option>`).join('')}</select></label><label class="mood-select-fallback">旅の気分<select id="country-theme"><option value="">すべての気分</option>${themes.map(([k,en,j])=>`<option value="${k}" ${Q.get('theme')===k?'selected':''}>${j}</option>`).join('')}</select></label><label>表示する旅先<select id="country-collection">${[['all','すべての旅先'],['visited','トラみちゃんの訪問先']].map(([k,j])=>`<option value="${k}" ${Q.get('collection')===k?'selected':''}>${j}</option>`).join('')}</select></label></div><label>${F.t("並び順","Sort by")}<select id="directory-sort"><option value="default">${F.t("おすすめ順","Editorial picks")}</option><option value="name" ${Q.get("sort")==="name"?"selected":""}>${F.t("名前順","Name")}</option></select></label><div class="filter-bottom"><p>テーマは旅先を見つけるためのイメージ分類です。</p><button type="reset" class="text-button">条件をリセット</button></div></details></form><div id="od-matches"></div><div class="list-meta"><p id="directory-count" role="status">${all.length}件の旅先</p><h2 id="directory-title">${esc(activeDrop?.en||'Explore the World')}</h2></div><div class="destination-grid" id="destination-grid">${editOrder(activeDrop?all.filter(activeDrop.test):all).slice(0,18).map(card).join('')}</div><div class="load-more-row"><button id="load-more" class="button soft">もっと旅先を見る ＋</button></div><p class="saved-explanation">♡はこのブラウザだけに保存されます。ログイン不要・ほかの端末とは同期しません。</p><p class="fine-print">${F.t('国別表紙は旅先のイメージビジュアルです。','Country covers are destination visuals.')} <a href="about.html#image-info">${F.t('画像について','About the images')}</a></p></section>`;}
 function related(d){const options=all.filter(x=>x.id!==d.id);return options.sort((a,b)=>b.tags.filter(t=>d.tags.includes(t)).length-a.tags.filter(t=>d.tags.includes(t)).length).slice(0,3);}
 
 function guideSource(url,label){
@@ -491,9 +491,9 @@ function currency(){
 const email='torami.travel25@gmail.com';
 const profile='https://www.instagram.com/findmeoutthere25/';
 function odysseyHome(){
- const t=F.t, prompt=t('国・都市・宿・体験を探す','Search places, stays and experiences');
+ const t=F.t, prompt=t('国・都市・宿・体験を探す','Search places & stays');
  const quick=[['camera','国から探す','Countries','destinations.html'],['book','都市から探す','Cities','city.html'],['diamond','旅のテーマ','Travel themes','destinations.html#themes'],['plane','旅ガチャ','Travel gacha','gacha.html']];
- return `<section class="aurora-hero"><picture class="aurora-art"><source media="(max-width:767px)" srcset="assets/launch/hero-mobile.webp"><img src="assets/launch/hero-desktop.webp" alt="" width="1672" height="941" fetchpriority="high"></picture>
+ return `<section class="aurora-hero">
  <div class="scenery-bubbles" aria-hidden="true">${['alps','aegean','riviera','paris','canal','abbey'].map(key=>`<i class="scene-${key}"></i>`).join('')}</div><div class="aurora-bubbles" aria-hidden="true">${Array.from({length:5},()=>'<img src="assets/aurora/soap-bubble.svg" width="48" height="48" alt="">').join('')}</div>
  <div class="aurora-center"><h1><img class="aurora-logo" src="assets/img/torami-pearl.webp" srcset="assets/aurora/torami-pearl-768.webp 768w, assets/img/torami-pearl.webp 1400w" sizes="(max-width:767px) min(64vw,280px), (max-width:1280px) 38vw, 480px" alt="TORAMI" width="1400" height="467"><span>TRAVEL</span></h1>
  <p class="aurora-tagline">${t('世界のまだ見ぬ景色に、会いにいこう。','Discover the world beyond the map.')}</p>
@@ -548,6 +548,7 @@ function motionAndImpressions(){
  const cards=new Set(),timers=new Map(),seen=new Set();
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  let visible=false;
+ const inView=()=>{const r=hero.getBoundingClientRect();return r.bottom>0 && r.top<innerHeight};
  const update=()=>hero.classList.toggle('floating',visible&&!document.hidden&&!reduced.matches);
  const cancel=el=>{clearTimeout(timers.get(el));timers.delete(el)};
  const qualify=el=>{cancel(el);if(document.hidden||seen.has(el.dataset.drop))return;
@@ -558,11 +559,16 @@ function motionAndImpressions(){
   if(e.intersectionRatio>=.5){cards.add(e.target);qualify(e.target)}else{cards.delete(e.target);cancel(e.target)}
  }},{threshold:[0,.5]});
  const observe=()=>{watch.observe(hero);root.querySelectorAll('[data-drop]').forEach(el=>{if(!seen.has(el.dataset.drop))watch.observe(el)})};
- const visibility=()=>{update();cards.forEach(qualify)};
+ const visibility=()=>{visible=inView();update();cards.forEach(qualify)};
  const extra=root.querySelector('.extra-drops');
  extra?.addEventListener('toggle',()=>{const temp=extra.querySelector('template');if(extra.open&&temp){extra.querySelector('.drop-grid').append(temp.content);temp.remove();observe()}});
  const stop=()=>{watch.disconnect();timers.forEach(clearTimeout);timers.clear();cards.clear();visible=false;update();document.removeEventListener('visibilitychange',visibility);reduced.removeEventListener('change',update)};
- const start=()=>{visible=hero.getBoundingClientRect().bottom>0 && hero.getBoundingClientRect().top<innerHeight;update();observe();document.addEventListener('visibilitychange',visibility);reduced.addEventListener('change',update)};
+ const start=()=>{
+  visibility();
+  observe();
+  document.addEventListener('visibilitychange',visibility);
+  reduced.addEventListener('change',update);
+ };
  window.addEventListener('pagehide',stop);window.addEventListener('pageshow',e=>{if(e.persisted)start()});
  start();
 }
@@ -615,7 +621,7 @@ function render(){
  }else{
  let content=F.enhance(({home,destinations,country:detail,gacha,rankings,diary,about,'404':notFound,...F.pages,...shop?.pages,contact:contactPanel}[page]||notFound)());
  if(bannerList[page])content=content.replace(/^<header class="(?:page-intro|collection-hero)[^"]*">[\s\S]*?<\/header>/,'');
- root.innerHTML=`<div class="world-backdrop" aria-hidden="true"></div>${header()}${banner()}<main id="main">${currency()}${content}${page==='discover'?dailyJewel():''}${page==='home'?sisterBrand():''}${page==='about'?imagePolicy():''}</main>${footer()}<dialog id="travel-dialog" class="travel-dialog"><button class="dialog-close" aria-label="閉じる">×</button><div id="dialog-content"></div></dialog>`;}if(!SSR){mounted=true;bind();F.bind();shop?.bind();if(!document.getElementById('torami-i18n-script')){const script=document.createElement('script');script.id='torami-i18n-script';script.src='assets/js/i18n.js?v=300';document.head.append(script)}}}
+ root.innerHTML=`${header()}${banner()}<main id="main">${currency()}${content}${page==='discover'?dailyJewel():''}${page==='home'?sisterBrand():''}${page==='about'?imagePolicy():''}</main>${footer()}<dialog id="travel-dialog" class="travel-dialog"><button class="dialog-close" aria-label="閉じる">×</button><div id="dialog-content"></div></dialog>`;}if(!SSR){mounted=true;bind();F.bind();shop?.bind();if(!document.getElementById('torami-i18n-script')){const script=document.createElement('script');script.id='torami-i18n-script';script.src='assets/js/i18n.js?v=300';document.head.append(script)}}}
 function openDialog(html,trigger){lastTrigger=trigger||document.activeElement;const dialog=document.getElementById('travel-dialog');document.getElementById('dialog-content').innerHTML=html;dialog.showModal();dialog.querySelector('.dialog-close').focus();}
 function closeDialog(){document.getElementById('travel-dialog').close();lastTrigger?.focus();}
 function bind(){
