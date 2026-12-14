@@ -53,11 +53,6 @@
     background:linear-gradient(155deg,#e0f7ff35,#14798c88);
     border-color:#deedeaa8;color:white;box-shadow:inset 0 1px 1px #ffffff90;
   }
-  .site-header .site-nav .boutique-nav[aria-current=page] {
-    border-color:#e6d2b4;
-    background:linear-gradient(145deg,#a5adc9,#736392 30%,#5b567e 70%,#999bc1);
-    box-shadow:inset 0 1px 2px #fcf6ffb3;text-shadow:0 1px 2px #36324d;
-  }
   .site-header .site-nav .nav-reviews {width:auto;max-width:none;white-space:nowrap}
   .site-header :is(.menu-toggle,.nav-back) {
     flex:0 0 44px;width:44px;min-width:44px;height:44px;min-height:44px;

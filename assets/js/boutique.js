@@ -42,6 +42,17 @@ window.TORAMI_BOUTIQUE = function ({t, esc, track}) {
     return {name: typeof saved?.name === 'string' ? saved.name.slice(0,48) : '',
       theme: themes.some(theme => theme[0] === saved?.theme) ? saved.theme : 'aquamarine'};
   }
+  const wishKey='torami-boutique-wishlist-v1';
+  function wishes(){
+    const values=JSON.parse(localStorage.getItem(wishKey)??'[]');
+    if(!Array.isArray(values)||values.some(v=>!catalog.some(c=>c.id===v)))throw Error();
+    return new Set(values)
+  }
+  const benefits=[
+   t('名前と宝石色を選べる手帳。3ページを無料でPDFに。','Personalised digital planner · three free sample pages in PDF.'),
+   t('街歩きのヒントを集めたデジタルガイドを準備中。','A digital companion for city walks. In preparation.'),
+   t('旅の記録を集めるデジタルパスポートを準備中。','A digital passport for your travel memories. In preparation.')
+  ];
   function collection(home=false) {
     const cards = catalog.map(({id,name,ja},index) => {
       const available = index===0;
@@ -49,18 +60,19 @@ window.TORAMI_BOUTIQUE = function ({t, esc, track}) {
       const img = `<img ${home?'loading="lazy"':''} decoding="async" src="${art}product-${id}.webp" alt="${esc(t(ja+'の表紙',fullName+' cover'))}" width="316" height="308">`;
       const illustration = available ? `<a class="bt-art" href="${plannerLink}" aria-label="${esc(fullName)}">${img}</a>` : `<div class="bt-art">${img}</div>`;
       const state = available ? action(t('詳しく見る','View details'),plannerLink) : '<button type="button" class="bt-action" disabled>Coming Soon</button>';
-      return `<article class="bt-product" data-product="${available?'travel-planner':id}">${illustration}<div class="bt-product-copy"><h3><span class="bt-series">The Jewel </span>${name}</h3>${lang==='ja'?`<p class="bt-sub">${ja}</p>`:''}${state}</div></article>`;
+      return `<article class="bt-product" data-product="${available?'travel-planner':id}">${illustration}<div class="bt-product-copy"><h3><span class="bt-series">The Jewel </span>${name}</h3>${lang==='ja'?`<p class="bt-sub">${ja}</p>`:''}${home?'':`<p class="bt-benefit">${benefits[index]}</p>`}${state}${home?'':`<button type="button" data-wish="${id}" aria-pressed="false">♡ Wishlist</button>`}</div></article>`;
     });
     return `<div class="bt-products">${cards.join('')}</div>`;
   }
   const shelf = () => `<section class="bt-shell bt-home"><div class="bt-sectiontitle"><a class="bt-kicker" href="boutique.html">TORAMI BOUTIQUE</a><h2>The Signature Collection</h2></div>${collection(true)}</section>`;
   const previewCTA = () => `<section class="bt-personal-cta"><div><small>${t('あなたの名前と宝石色で','Your name, your jewel tone')}</small><h2>Personalize Your Planner</h2></div>${action(t('無料プレビュー','Free preview'),previewLink)}</section>`;
-  const chaptersStrip = () => {
-    const milestones = [['calendar','Plan','旅の計画'],['plane','Travel','旅を楽しむ'],['camera','Record','写真で残す'],['book','Memory','思い出を一冊に'],['diamond','Collect','旅のコレクション']];
-    return `<ul class="bt-milestones" aria-label="${t('コレクションのテーマ','Collection themes')}">${milestones.map(([icon,name,ja])=>`<li><img src="assets/torami-crystal/icons/travel/${icon}.svg" alt="" width="22" height="22"><span>${name}</span>${lang==='ja'?`<small>${ja}</small>`:''}</li>`).join('')}</ul>`;
-  };
+  const extras=()=>`<div class="bt-wishes"><span role="status"></span></div>
+    <section class="bt-personal-cta"><div><small>${t('無料の記念搭乗券 · My Trip','Free souvenir ticket · My Trip')}</small><h2>Travel Keepsakes</h2><p>The Jewel Boarding Pass</p></div>${action(t('搭乗券を作る','Create a pass'),'my-trip.html?lang='+lang+'#boarding-pass')}</section>
+    ${previewCTA()}
+    <section class="bt-how"><h2>How it works</h2><ol>${[t('手帳を選ぶ','Choose a planner'),t('名前と色を選ぶ','Customise name and colour'),t('見本を印刷・PDF保存','Print or save the sample as PDF'),t('旅の計画に使う','Plan your trip')].map((step,i)=>`<li><small>0${i+1}</small>${step}</li>`).join('')}</ol>
+    <a href="contact.html?lang=${lang}">${t('商品のお問い合わせ','Product enquiries')}</a><a href="https://www.instagram.com/findmeoutthere25/" target="_blank" rel="noopener">Instagram ↗</a><a href="mailto:torami.travel25@gmail.com">${t('メール','Email')}</a></section>`;
   function boutique() {
-    return `<article class="bt-store"><div class="bt-shell"><div class="bt-sectiontitle"><h2>The Signature Collection</h2><p>${t('旅のすべてを、美しい宝物に。','Digital editions for planning, exploring and remembering.')}</p></div>${collection()}${chaptersStrip()}${previewCTA()}</div></article>`;
+    return `<article class="bt-store"><div class="bt-shell"><div class="bt-sectiontitle"><h2>The Signature Collection</h2><p>${t('旅のすべてを、美しい宝物に。','Digital editions for planning, exploring and remembering.')}</p></div>${collection()}${extras()}</div></article>`;
   }
   function detail() {
     return `<article class="bt-detail bt-shell">${title()}<section class="bt-catalogue"><div class="bt-detail-art"><img src="${art}product-planner.webp" alt="${t('サントリーニの装画と金箔風の縁取りをあしらった手帳','Planner cover with a Santorini illustration and gold edging')}" width="316" height="308"></div><div class="bt-catalogue-body"><small class="bt-kicker">INSIDE THE PLANNER</small><h2>${t('この手帳の中身','Inside the planner')}</h2><p>${t('行きたい場所を思い描くところから、旅を振り返る最後の一枚まで。6章・全40ページの構成です。','From the first spark of a trip to its final photograph. Six chapters across forty pages.')}</p><div class="bt-catalogue-entries">${chapters.map(([name,ja,en,start,end,items],index) => `<details ${index===0?'open':''}><summary><span>${two(start)}–${two(end)}</span><strong>${name}</strong>${lang==='ja'?`<small>${ja}</small>`:''}</summary><p>${items.map(([j,e])=>t(j,e)).join(lang==='ja'?' ／ ':' · ')}</p></details>`).join('')}</div></div></section>${previewCTA()}<div class="bt-bottom"><a href="boutique.html">← The Signature Collection</a></div></article>`;
@@ -93,7 +105,7 @@ window.TORAMI_BOUTIQUE = function ({t, esc, track}) {
     if (index===0) body = cover(v);
     else if (index===1) body = `<div class="bt-print-head"><small>THE JEWEL TRAVEL PLANNER</small><h3>Index</h3><p>${t('手帳の目次','Table of contents')}</p></div><ol class="bt-paper-index">${chapters.map(([name,ja,en,start,end])=>`<li><span>${name}</span><small>${lang==='ja'?ja:''}</small><b>${two(start)}–${two(end)}</b></li>`).join('')}</ol><div class="bt-paper-signature">✧</div>`;
     else body = calendar();
-    return `<div class="bt-sample-top"><small class="bt-kicker">THE JEWEL TRAVEL PLANNER</small><h2 tabindex="-1">${t('3ページの見本','Three-page sample')}</h2></div><div class="bt-reader" style="--sample-ink:${ink}" data-theme="${v.theme}"><div class="bt-sample-tabs" role="group" aria-label="${t('ページを選ぶ','Select page')}">${pageNames.map((n,i)=>`<button type="button" data-sample-page="${i}" aria-pressed="${i===index}">${two(i+1)} <span>${n}</span></button>`).join('')}</div><section class="bt-print bt-print-${index}" aria-label="${esc(pageNames[index])}">${body}${index>0?`<div class="bt-paper-footer"><span>${esc(v.name.trim() || t(themeJa,themeName))}</span><span>${two(index+1)}</span></div>`:''}</section><div class="bt-turn"><button type="button" data-sample-page="${index-1}" ${index===0?'disabled':''} aria-label="${t('前のページ','Previous page')}">‹</button><span aria-live="polite">${pageNames[index]} · ${index+1} / 3</span><button type="button" data-sample-page="${index+1}" ${index===2?'disabled':''} aria-label="${t('次のページ','Next page')}">›</button></div></div>`;
+    return `<div class="bt-sample-top"><small class="bt-kicker">THE JEWEL TRAVEL PLANNER</small><h2 tabindex="-1">${t('3ページの見本','Three-page sample')}</h2></div><div class="bt-reader" style="--sample-ink:${ink}" data-theme="${v.theme}"><div class="bt-sample-tabs" role="group" aria-label="${t('ページを選ぶ','Select page')}">${pageNames.map((n,i)=>`<button type="button" data-sample-page="${i}" aria-pressed="${i===index}">${two(i+1)} <span>${n}</span></button>`).join('')}</div><section class="bt-print bt-print-${index}" aria-label="${esc(pageNames[index])}">${body}${index>0?`<div class="bt-paper-footer"><span>${esc(v.name.trim())} · ${t(themeJa,themeName)}</span><span>${two(index+1)}</span></div>`:''}</section><div class="bt-turn"><button type="button" data-sample-page="${index-1}" ${index===0?'disabled':''} aria-label="${t('前のページ','Previous page')}">‹</button><span aria-live="polite">${pageNames[index]} · ${index+1} / 3</span><button type="button" data-sample-page="${index+1}" ${index===2?'disabled':''} aria-label="${t('次のページ','Next page')}">›</button></div></div>`;
   }
   const reviewDirectory = () => `<div class="bt-shell"><header class="bt-mini"><h1>${esc(document.body.dataset.collectionTitle||'Stays & Experiences')}</h1><p>${t('トラみちゃんの宿泊・体験レビュー','First-hand hotel and experience reviews')}</p></header>${window.TORAMI_REVIEW_GUIDE.panel({view:new URLSearchParams(location.search).get('reviewsView')==='rank'?'rank':'guide',lang})}<div class="bt-bottom"><a href="boutique.html">TORAMI BOUTIQUE ↗</a></div></div>`;
   function bind() {
@@ -101,10 +113,49 @@ window.TORAMI_BOUTIQUE = function ({t, esc, track}) {
       location.replace(previewLink + location.search);
       return;
     }
+    if(document.body.dataset.page==='boutique'){
+      const bar=document.querySelector('.bt-wishes span'),buttons=document.querySelectorAll('[data-wish]');
+      const error=()=>bar.textContent=t('保存設定と空き容量を確認してください。','Check storage settings and available space.');
+      const sync=()=>{
+       try{
+        const ids=wishes();
+        for(const b of buttons){
+         const on=ids.has(b.dataset.wish);
+         b.setAttribute('aria-pressed',on);
+         b.textContent=on?t('♥ 保存済み','♥ Saved'):t('♡ 気になる','♡ Wishlist')
+        }
+        bar.textContent=ids.size?'Wishlist · '+catalog.filter(x=>ids.has(x.id)).map(x=>x.name).join(' / '):t('気になる商品はまだありません。','Your wishlist is empty.')
+       }catch{error()}
+      };
+      sync();window.addEventListener('pageshow',sync);
+      window.addEventListener('storage',e=>{if(e.key===wishKey)sync()});
+      buttons.forEach(b=>b.onclick=()=>{
+       try{
+        const id=b.dataset.wish,ids=wishes();ids.has(id)?ids.delete(id):ids.add(id);
+        localStorage.setItem(wishKey,JSON.stringify([...ids]));sync();track('boutique_wishlist',ids.has(id)?'add':'remove')
+       }catch{error()}
+      });
+    }
     if (document.body.dataset.page!=='jewel-planner') return;
     const form = document.getElementById('bt-preview-form'), stage = document.getElementById('bt-sample');
     if (!form||!stage) return;
     form.inert=false;
+    const message=document.createElement('p');message.setAttribute('role','status');form.append(message);
+    let startPoint;
+    function turn(delta){
+      const next=index+delta;
+      if(next>=0&&next<=2)stage.querySelector('.bt-sample-tabs [data-sample-page="'+next+'"]')?.click()
+    }
+    stage.addEventListener('keydown',e=>{
+      if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();turn(e.key==='ArrowLeft'?-1:1)}
+    });
+    stage.addEventListener('touchstart',e=>{startPoint=e.touches.length===1?e.touches[0]:null},{passive:true});
+    stage.addEventListener('touchcancel',()=>startPoint=null);
+    stage.addEventListener('touchend',e=>{
+     if(!startPoint)return;
+     const end=e.changedTouches[0],dx=end.clientX-startPoint.clientX,dy=end.clientY-startPoint.clientY;startPoint=null;
+     if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)*1.5)turn(dx<0?1:-1)
+    },{passive:true});
     let v = profile(), index=0;
     form.elements['cover-name'].value=v.name;
     form.elements['bt-theme'].value=v.theme;
@@ -115,17 +166,18 @@ window.TORAMI_BOUTIQUE = function ({t, esc, track}) {
     form.addEventListener('input', () => {
       v = {name:form.elements['cover-name'].value.slice(0,48), theme:themeFor(form.elements['bt-theme'].value)[0]};
       document.getElementById('bt-live-cover').innerHTML = cover(v);
-      if (!stage.hidden) draw();
+      message.textContent='';if (!stage.hidden) draw();
     });
     form.addEventListener('submit', event => {
       event.preventDefault();
       try {
         const previous=JSON.parse(localStorage.getItem(preferences)) || {};
         localStorage.setItem(preferences,JSON.stringify({...previous,...v}));
-      } catch {}
+        message.textContent=t('このブラウザに設定を保存しました。','Preferences saved in this browser.');
+      } catch {message.textContent=t('設定を保存できません。見本はこのまま閲覧できます。','Could not save preferences. Preview is still available.')}
       index=0;stage.hidden=false;draw();
       stage.querySelector('h2').focus();
-      if(typeof track==='function')track('boutique-preview');
+      if(typeof track==='function')track('boutique_preview');
     });
     stage.addEventListener('click', async event => {
       if(event.target.closest('[data-print-sample]')){

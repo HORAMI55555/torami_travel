@@ -1,0 +1,300 @@
+// All personal data is local. Only the explicitly constructed public fields travel.
+(() => {
+'use strict';
+const key='torami-boarding-passes-v1', globe='assets/torami-crystal/icons/globe-108.webp';
+const themes=[['aquamarine','Aquamarine','アクアマリン','#166c80'],['emerald','Emerald','エメラルド','#146752'],['champagne','Champagne','シャンパン','#83642d'],['rose-quartz','Rose Quartz','ローズクォーツ','#995c75'],['amethyst','Amethyst','アメジスト','#695080']];
+const styles=['Dream Escape','City Break','Slow Travel','Adventure','Solo Journey','Weekend Trip'];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const str=(v,n)=>typeof v==='string'&&v.length<=n&&!/[\x00-\x1f<>\u202a-\u202e\u2066-\u2069]/.test(v);
+const date=s=>str(s,10)&&/^\d{4}-\d\d-\d\d$/.test(s)&&s.slice(0,4)!=='0000'&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;
+const day=s=>Date.parse(s)/86400000;
+const validDates=v=>(!v.start||date(v.start))&&(!v.end||date(v.end)&&date(v.start)&&v.end>=v.start&&day(v.end)-day(v.start)+1===v.days);
+const fields={to:v=>places.has(v),color:v=>themes.some(c=>c[0]===v),style:v=>styles.includes(v),origin:v=>str(v,38),name:v=>str(v,36),start:v=>v===''||date(v),end:v=>v===''||date(v),days:v=>Number.isInteger(v)&&v>=0&&v<=3660};
+const allow=(v,rules)=>v&&Object.getPrototypeOf(v)===Object.prototype&&Object.keys(v).every(k=>Object.hasOwn(rules,k)&&rules[k](v[k]));
+const ok=v=>allow(v,fields)&&v.to&&v.color&&v.style&&validDates(v);
+let places=new Map(),t,track=()=>{},serial=0;
+function configure({cities,localize,analytics}){
+ t=localize;track=analytics||track;
+ places=new Map(window.TORAMI_DATA.destinations.map(d=>[d.id,{en:d.en,ja:d.ja,url:'countries/'+encodeURIComponent(d.id)+'.html'}]));
+ for(const c of cities)places.set(c.countryId+'~'+c.id,{en:c.en,ja:c.ja,parent:c.countryId,url:'city.html?'+new URLSearchParams({country:c.countryId,city:c.id})});
+}
+function valid(rows){
+ return Array.isArray(rows)&&rows.length<=1500&&rows.every(row=>allow(row,{id:v=>Number.isSafeInteger(v)&&v>0&&v<=999999999,created:v=>Number.isSafeInteger(v)&&v>=0,ticket:ok})&&row.id&&row.created&&row.ticket)&&new Set(rows.map(r=>r.id)).size===rows.length
+}
+function read(){
+ const rows=JSON.parse(localStorage.getItem(key)??'[]');
+ if(!valid(rows))throw Error('Invalid collection');
+ return rows
+}
+function save(rows){if(!valid(rows))throw Error('Invalid collection');localStorage.setItem(key,JSON.stringify(rows))}
+const label=p=>t(p.ja,p.en);
+function countdown(v){
+ if(!v.start)return '';
+ const now=new Date(),diff=day(v.start)-Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/86400000;
+ return diff===0?t('今日出発','Today'):diff<0?t('思い出の旅','Past journey'):t('出発まであと'+diff+'日',diff+(diff===1?' day to go':' days to go'))
+}
+function pretty(s){return s?new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(s)).toUpperCase():'TBD'}
+function encode(v){
+ if(!ok(v))throw Error();
+ return '#v1.'+btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(v)))).replaceAll('/','_').replaceAll('+','-').replace(/=+$/,'')
+}
+function decode(hash){
+ if(!/^#v1\.[\w-]{1,900}$/.test(hash))throw Error();
+ const json=atob(hash.slice(4).replaceAll('_','/').replaceAll('-','+'));
+ const v=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(json,c=>c.charCodeAt(0))));
+ if(!ok(v))throw Error();return v
+}
+async function qr(url){
+ if(url.length>700)throw Error();
+ const {default:make}=await import('./qrcode-2.0.4.js');
+ const code=make(0,'M');code.addData(url,'Byte');code.make();
+ const n=code.getModuleCount();let path='';
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(code.isDark(y,x))path+='M'+x+' '+y+'h1v1h-1z';
+ return `<svg x="126" y="606" width="108" height="108" viewBox="-4 -4 ${n+8} ${n+8}" shape-rendering="crispEdges"><rect x="-4" y="-4" width="${n+8}" height="${n+8}" fill="white"/><path d="${path}" fill="#062434"/></svg>`
+}
+// Geometry follows the supplied 360px specimen. Everything below the perforation
+// shares the same coordinate system as the two semicircular cutouts.
+function ticket(v,id='',code=''){
+ const uid='bp'+(++serial),p=v.example?{ja:'ストックホルム',en:'Stockholm'}:places.get(v.to),ink=themes.find(c=>c[0]===v.color)?.[3]||themes[0][3];
+ const dateText=pretty(v.start),passenger=v.name||'YOUR NAME',number=String(id||'—').padStart(id?2:1,'0');
+ const ctx=document.createElement('canvas').getContext('2d');
+ function text(value,x,y,size,max=320,end=false,sans=false,spacing=0,fill='#174759',italic=false){
+  const family=sans?'Photomi DM':'Photomi Cormorant';
+  ctx.font=`${size}px "${family}", serif`;
+  const scale=Math.min(1,max/Math.max(1,ctx.measureText(value).width+spacing*value.length));
+  return `<text x="${x}" y="${y}" fill="${fill}" font-size="${size*scale}" letter-spacing="${spacing*scale}" font-family="${family},${sans?'sans-serif':'serif'}" font-style="${italic?'italic':'normal'}" text-anchor="${end?'end':'start'}">${esc(value)}</text>`
+ }
+ const cap=(str,x,y,right=false)=>text(str,x,y,10,144,right,true,1.9,ink);
+ function place(value,x,right){
+  const parts=Array.from(value);
+  if(parts.length<=14)return text(value,x,124,25,129,right);
+  const sep=parts.reduce((best,c,i)=>c===' '&&Math.abs(i-parts.length/2)<Math.abs(best-parts.length/2)?i:best,0)||Math.ceil(parts.length/2);
+  return text(parts.slice(0,sep).join(''),x,111,17,128,right)+text(parts.slice(sep).join('').trim(),x,129,17,128,right)
+ }
+ const origin=Array.from(places.values()).find(c=>v.origin&&[c.en,c.ja].some(s=>s?.toLowerCase()===v.origin.toLowerCase()));
+ const h=code?746:596;
+ return `<svg class="bp-paper" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 ${h}" width="360" height="${h}" role="img" aria-label="${esc([v.origin,p?.en,passenger,dateText,v.style].join(' · '))}">
+ <defs>
+ <linearGradient id="${uid}band" x2="1" y2=".25"><stop stop-color="${v.color==='aquamarine'?'#117e8c':ink}"/><stop offset=".55" stop-color="${v.color==='aquamarine'?'#499db1':ink}"/><stop offset="1" stop-color="#7984ae"/></linearGradient>
+ <linearGradient id="${uid}pearl" x2=".95" y2=".85"><stop stop-color="#fffef7"/><stop offset=".58" stop-color="#fcfbf9"/><stop offset="1" stop-color="#f1f3fa"/></linearGradient>
+ <pattern id="${uid}dot" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".68" fill="#367d86" fill-opacity=".11"/></pattern>
+ <pattern id="${uid}bars" width="27" height="40" patternUnits="userSpaceOnUse"><path fill="#355d6b" d="M0 0h2v40H0z M4 0h1v40H4z M8 0h3v40H8z M12 0h1v40H12z M16 0h4v40H16z M23 0h1v40H23z"/></pattern>
+ <clipPath id="${uid}edge"><path d="M15 0H345Q360 0 360 15V430a12 12 0 0 0 0 24V${h-15}q0 15-15 15H15Q0 ${h} 0 ${h-15}V454a12 12 0 0 0 0-24V15Q0 0 15 0Z"/></clipPath>
+ </defs><g clip-path="url(#${uid}edge)">
+ <rect width="360" height="100%" fill="url(#${uid}pearl)"/><rect width="360" height="100%" fill="url(#${uid}dot)"/>
+ <rect width="360" height="59" fill="url(#${uid}band)"/><image href="${globe}" x="19" y="18" width="24" height="24"/>
+ ${text('TORAMI TRAVEL',49,35,16,174,false,false,.65,'white')}
+ ${text('BOARDING PASS',340,25,10.5,114,true,true,1.2,'white')+text(t('旅の記念搭乗券','Souvenir ticket'),340,41,10,110,true,true,.5,'white')}
+ ${cap('FROM',21,92)+cap('TO',339,92,true)}
+ ${place(origin?.en||v.origin||'TBD',21,false)+place(p?.en||'TBD',339,true)}
+ ${text(origin?.ja||'',21,150,12,145,false,true)+text(p?.ja||'',339,150,12,150,true,true)}
+ <path d="M145 118h70" stroke="#549baa" stroke-dasharray="3 3"/><path fill="#208c9d" d="M165 117l5-1-2-5h2l5 5h5l-4-10h2l8 10h6q7 2 0 4h-6l-8 10h-2l4-10h-5l-5 5h-2l2-5-5-1z"/>
+ <path stroke="#cad9dd" d="M20 174H340"/>
+ ${cap('PASSENGER',21,203)+text(passenger,21,236,26,316,false,false,1.4)}
+ ${cap('DEPARTURE',21,272)+cap('DURATION',185,272)}
+ ${text(dateText,21,301,22,155)+text(v.days?v.days+(v.days===1?' DAY':' DAYS'):'TBD',185,301,22,150)}
+ ${cap('JOURNEY',21,337)+cap('TRAVEL STYLE',185,337)}
+ ${text(number,21,367,23,148)+text(v.style,185,367,23,156)}
+ ${text('The world is waiting for you.',21,416,21,310,false,false,0,'#174759',true)}
+ <path stroke="#9bb3b7" stroke-width="1.4" stroke-dasharray="6 4" d="M12 442H348"/>
+ ${cap('PASSENGER',21,470)+cap('DEPARTURE',185,470)}
+ ${text(passenger,21,497,18,152)+text(dateText,185,497,18,150)}
+ <rect x="21" y="520" width="318" height="38" fill="url(#${uid}bars)"/>
+ ${text('TORAMI · JOURNEY '+number,21,574,9,144,false,true,1)+text(t('記念用・航空券ではありません','Souvenir only · Not valid for travel'),339,574,9,170,true,true)}
+ ${text(t('装飾バーコード・読取不可','Decorative barcode · Not scannable'),21,588,8,250,false,true)}
+ ${code?code+text(t('共有用 QR · 搭乗券を開く','Scan to open this keepsake'),111,730,10,165,false,true):''}
+ </g></svg>`
+}
+async function inline(src){
+ const response=await fetch(src,{referrerPolicy:'no-referrer'});if(!response.ok)throw Error();
+ const data=await response.blob();
+ return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(data)})
+}
+async function png(node,target){
+ const svg=node.cloneNode(true),h=svg.viewBox.baseVal.height;
+ const [icon,serif,sans]=await Promise.all([globe,'assets/launch/fonts/cormorant.woff','assets/launch/fonts/dm-sans.woff'].map(inline));
+ svg.querySelector('image').setAttribute('href',icon);
+ const style=document.createElementNS(svg.namespaceURI,'style');
+ style.textContent=`@font-face{font-family:"Photomi Cormorant";src:url("${serif}") format("woff")}@font-face{font-family:"Photomi DM";src:url("${sans}") format("woff")}`;
+ svg.prepend(style);
+ const canvas=document.createElement('canvas');canvas.width=1440;canvas.height=h*4;
+ svg.setAttribute('width',canvas.width);svg.setAttribute('height',canvas.height);
+ const img=new Image();img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(svg));
+ await img.decode();canvas.getContext('2d').drawImage(img,0,0);
+ const blob=await new Promise(done=>canvas.toBlob(done,'image/png'));if(!blob)throw Error();
+ const url=URL.createObjectURL(blob),a=document.createElement('a');a.download=target;a.href=url;
+ a.target='_blank';a.rel='noopener';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)
+}
+function outputs(shared=false){
+ return `<div class="bp-actions"><button type="button" data-bp="png">${shared?t('共有画像','Shared image'):t('私用画像','Private image')} · PNG</button><button type="button" data-bp="print">${t('印刷・PDF保存','Print / PDF')}</button></div><p role="status" class="bp-msg"></p>`
+}
+function bindOutputs(box,shared=false,url=''){
+ const status=box.querySelector('.bp-msg');
+ box.onclick=async e=>{
+  const b=e.target.closest('[data-bp]');if(!b)return;
+  const op=b.dataset.bp,svg=box.querySelector('.bp-paper');
+  try{
+   if(op==='png'){
+    b.disabled=true;await png(svg,shared?'TORAMI-Shared.png':'TORAMI-Private.png');track('pass_export',shared?'public_png':'private_png');
+    status.textContent=t('画像が開いたら、長押しで保存できます。','If the image opens, touch and hold to save.')
+   }else if(op==='print'){
+    if(document.querySelector('#bp-print'))return;
+    const holder=document.createElement('div');holder.id='bp-print';
+    // Move only the selected SVG. IDs in other previews must not shadow print defs.
+    const copy=svg.outerHTML.replaceAll(/bp(\d+)(band|pearl|dot|bars|edge)/g,'printbp$1$2');
+    holder.innerHTML=copy;document.body.append(holder);document.body.classList.add('bp-printing');
+    const reset=()=>{holder.remove();document.body.classList.remove('bp-printing');window.removeEventListener('afterprint',reset)};
+    window.addEventListener('afterprint',reset,{once:true});
+    track('pass_export',shared?'public_print':'private_print');
+    try{await document.fonts.ready;window.print()}catch(err){reset();throw err}
+   }else if(op==='copy'){
+    await navigator.clipboard.writeText(url);status.textContent=t('リンクをコピーしました','Link copied');track('pass_share','copy')
+   }else if(op==='send'){
+    await navigator.share({title:'The Jewel Boarding Pass',url});track('pass_share','native')
+   }
+  }catch(err){
+   if(err.name==='AbortError')return;
+   if(op==='copy'||op==='send'){
+    const input=box.querySelector('[readonly]');input.hidden=false;input.select();status.textContent=t('リンクを選択してコピーしてください。','Select and copy this link.')
+   }else status.textContent=t('出力できませんでした。再読み込みするか、Safariの印刷からPDFに保存してください。','Export failed. Reload or use Print to save as PDF.')
+  }finally{b.disabled=false}
+ }
+}
+function mount(panel,trips){
+ let editing=null,rev=0;
+ panel.innerHTML=`<div data-no-translate class="bp-wrap">
+ <div class="bp-intro"><small>✧　 YOUR NEXT JOURNEY 　✧</small><h2>The Jewel Boarding Pass</h2><p>${t('いつか行きたい場所へ、あなただけの搭乗券を。','A keepsake for the places you dream of.')}</p></div>
+ <div class="bp-grid"><div class="bp-live"><div id="bp-view"></div><div id="bp-private" hidden>${outputs()}</div></div>
+ <div><form class="bp-form" id="bp-form" novalidate><h3>${t('搭乗券を編集','Edit your ticket')}</h3>
+ ${trips.length?`<label>${t('保存した計画から入力','Fill from a saved plan')}<select id="bp-plans"><option value="">${t('旅行を選択','Choose a trip')}</option>${trips.map((p,i)=>`<option value="${i}">${esc(p.title)}</option>`).join('')}</select></label>`:''}
+ <label>${t('ニックネーム（任意）','Nickname (optional)')}<input name="passenger" maxlength="36" autocomplete="off" placeholder="YOUR NAME"></label>
+ <label>${t('出発地','From')}<input name="origin" maxlength="38" placeholder="${t('出発地または未定','Place or TBD')}"></label>
+ <label>${t('目的地を検索','Find a destination')}<input name="find" type="search" placeholder="${t('国・都市名','Country or city')}"></label>
+ <label>${t('目的地（必須）','To (required)')}<select name="to" required></select></label>
+ <div class="bp-pair"><label>${t('出発日','Departure')}<input type="date" name="start"></label><label>${t('帰国日','Return')}<input type="date" name="end"></label></div>
+ <label>${t('または日数（日付未定でも入力可）','Or duration in days')}<input type="number" min="1" max="3660" step="1" name="days" placeholder="TBD"></label>
+ <label>${t('旅のスタイル','Travel style')}<select name="style">${styles.map(v=>`<option>${v}</option>`).join('')}</select></label>
+ <fieldset><legend>${t('宝石カラー','Jewel colour')}</legend>${themes.map(([id,en,ja,color],i)=>`<label style="--stone:${color}"><input type="radio" name="color" value="${id}" ${i?'':'checked'}><span>${t(ja,en)}</span></label>`).join('')}</fieldset>
+ <p id="bp-error" role="alert"></p><div class="bp-actions"><button type="button" id="bp-jump">${t("確認","Preview")}</button><button id="bp-save">${t('搭乗券を保存','Save ticket')}</button><button type="reset">${t('新規作成','New ticket')}</button></div><p role="status" id="bp-status"></p>
+ </form><section class="bp-form" id="bp-share"><h3>${t('共有する情報','What to share')}</h3>
+ <p>${t('目的地・色・スタイルを共有します。追加で含めたい情報だけ選択してください。','Destination, colour and style are shared. Include optional details below.')}</p>
+ ${[['origin','出発地','Origin'],['name','名前','Name'],['dates','日程・日数','Dates and duration']].map(([k,j,e])=>`<label><input type="checkbox" id="bp-${k}">${t(j,e)}</label>`).join('')}
+ <p>${t('リンクとQRは暗号化されません。受け取った人は内容を読み、コピー・再共有できます。配布後は取り消せません。','Links and QR codes are not encrypted. Recipients can read, copy and reshare. Shared copies cannot be revoked.')}</p>
+ <button id="bp-make">${t('共有用を作る','Create shared version')}</button></section></div></div>
+ <section id="bp-public" hidden></section>
+ <section class="bp-form" id="bp-shelf"><h3>${t('保存した搭乗券','My boarding passes')}</h3><select id="bp-sort" aria-label="${t('並び替え','Sort')}"><option value="recent">${t('作成日順','Newest first')}</option><option value="date">${t('出発日順','Departure')}</option></select><div id="bp-list"></div></section></div>`;
+ const $=s=>panel.querySelector(s),form=$('#bp-form'),f=form.elements,output=$('#bp-public'),fail=$('#bp-error'),status=$('#bp-status');
+ const entries=[...places].sort((a,b)=>label(a[1]).localeCompare(label(b[1]),t('ja','en')));
+ function destinations(value=''){
+  const q=f.find.value.trim().toLowerCase(),matches=entries.filter(([id,p])=>[id,p.ja,p.en].join(' ').toLowerCase().includes(q));
+  f.to.innerHTML=`<option value="">${matches.length?t('目的地を選択','Choose a destination'):t('該当なし','No matches')}</option>`+matches.map(([id,p])=>`<option value="${esc(id)}">${esc(label(p)+(p.parent?' · '+label(places.get(p.parent)):''))}</option>`).join('');
+  if(places.has(value))f.to.value=value;else if(q&&matches.length===1)f.to.selectedIndex=1
+ }
+ function readForm(){
+  return {to:f.to.value,style:f.style.value,color:f.color.value,origin:f.origin.value.trim(),name:f.passenger.value.trim(),start:f.start.value,end:f.end.value,days:Number(f.days.value)}
+ }
+ function hide(){rev++;output.hidden=true;output.replaceChildren()}
+ function render(){
+  hide();status.textContent='';
+  const v=readForm(),valid=!!ok(v)&&!f.days.validity.badInput;
+  fail.textContent=valid||!v.to?'':t('日付の順序・日数（1〜3660日）と入力文字を確認してください。','Check dates, duration (1–3660 days) and text.');
+  const example={origin:'Tokyo',example:true,style:'Dream Escape',color:v.color,start:'2027-06-18',days:7};
+  $('#bp-view').innerHTML=valid?ticket(v,editing)+`<p>${countdown(v)}</p>`:`<p>${t('デザイン見本・未保存','Example · not saved')}</p>`+ticket(example,1);
+  $('#bp-private').hidden=!valid;$('#bp-make').disabled=!valid;
+ }
+ function dates(){
+  f.days.readOnly=!!f.end.value;
+  if(f.end.value)f.days.value=f.start.value&&f.end.value>=f.start.value?day(f.end.value)-day(f.start.value)+1:'';
+ }
+ function fill(v={},id=null){
+  editing=id;f.find.value='';destinations(v.to);f.passenger.value=v.name||'';f.origin.value=v.origin||'';
+  f.start.value=v.start||'';f.end.value=v.end||'';f.days.value=v.days||'';f.style.value=v.style||styles[0];f.color.value=v.color||themes[0][0];
+  panel.querySelectorAll('#bp-share input').forEach(c=>c.checked=false);
+  if($('#bp-plans'))$('#bp-plans').value='';
+  $('#bp-save').textContent=id?t('変更を保存','Update ticket'):t('搭乗券を保存','Save ticket');
+  dates();render()
+ }
+ const problem=t('保存情報を確認してください。空き容量やブラウザの保存設定もご確認ください。','Check your saved data, browser permissions and available space.');
+ function list(){
+  try{
+   const rows=read().sort((a,b)=>$('#bp-sort').value==='date'?(a.ticket.start||'~').localeCompare(b.ticket.start||'~'):b.created-a.created);
+   $('#bp-list').innerHTML=rows.map(({id,ticket:v})=>`<article data-id="${id}" style="--stone:${themes.find(x=>x[0]===v.color)[3]}"><small>JOURNEY ${String(id).padStart(2,'0')} · ${pretty(v.start)}</small><h4>${esc(label(places.get(v.to)))}</h4><p>${esc(v.name)} · ${v.style} ${countdown(v)}</p><div class="bp-actions"><button data-task="open">${t('編集','Edit')}</button><button data-task="copy">${t('複製','Duplicate')}</button><button data-task="delete">${t('削除','Delete')}</button></div></article>`).join('')||`<p>${t('保存した搭乗券はここに並びます。','Your saved tickets will appear here.')}</p>`
+  }catch{$('#bp-list').textContent=problem}
+ }
+ const nextId=rows=>rows.reduce((n,r)=>Math.max(r.id+1,n),1);
+ form.oninput=e=>{
+  if(e.target===f.find)destinations();
+  if(e.target===f.start||e.target===f.end)dates();
+  render()
+ };
+ $('#bp-jump').onclick=()=>{if(ok(readForm()))$('#bp-view').scrollIntoView({block:'start'});else fail.textContent=t('目的地・日付を確認してください。','Check destination and dates.')};
+ form.onreset=e=>{e.preventDefault();fill()};
+ if($('#bp-plans'))$('#bp-plans').onchange=e=>{
+  const trip=trips[e.target.value];if(!trip)return;
+  fill({to:trip.country,start:trip.start,end:trip.end});
+  status.textContent=t('計画から読み込みました。元の計画は変更されません。','Copied from plan. Your plan is unchanged.')
+ };
+ form.onsubmit=e=>{
+  e.preventDefault();
+  const v=readForm();if(!ok(v)||f.days.validity.badInput){fail.textContent=t('目的地・日付・入力内容を確認してください。','Check destination, dates and other fields.');return}
+  try{
+   const rows=read(),old=rows.find(x=>x.id===editing);
+   if(editing&&!old)throw Error();
+   const id=old?.id||nextId(rows);
+   if(old)old.ticket=v;else rows.push({id,created:Date.now(),ticket:v});
+   save(rows);fill(v,id);list();if(!old)track('pass_created');status.textContent=t('このブラウザに保存しました。','Saved in this browser.')
+  }catch{fail.textContent=problem}
+ };
+ $('#bp-sort').onchange=list;
+ $('#bp-list').onclick=e=>{
+  const button=e.target.closest('[data-task]');if(!button)return;
+  try{
+   const id=Number(button.closest('article').dataset.id),rows=read(),row=rows.find(x=>x.id===id);
+   if(!row)throw Error();
+   if(button.dataset.task==='delete'){
+    if(!confirm(t('この搭乗券を削除しますか？','Delete this ticket?')))return;
+    save(rows.filter(x=>x.id!==id));if(editing===id)fill();list();return
+   }
+   if(button.dataset.task==='copy'){row.id=nextId(rows);const source=read();source.push({...row,created:Date.now()});save(source);list();track('pass_created','copy')}
+   fill(row.ticket,row.id);$('.bp-grid').scrollIntoView({block:'start'})
+  }catch{alert(problem)}
+ };
+ bindOutputs($('.bp-live'));
+ $('#bp-share').onchange=hide;
+ $('#bp-make').onclick=async()=>{
+  const v=readForm();if(!ok(v))return;
+  const shared={to:v.to,color:v.color,style:v.style};
+  if($('#bp-name').checked&&v.name)shared.name=v.name;
+  if($('#bp-origin').checked&&v.origin)shared.origin=v.origin;
+  if($('#bp-dates').checked)Object.assign(shared,{start:v.start,days:v.days});
+  const version=++rev;output.hidden=false;output.textContent=t('QRを作成中…','Preparing QR…');
+  try{
+   const url=new URL('boarding-pass.html?lang='+t('ja','en')+encode(shared),document.baseURI).href;
+   const code=await qr(url);if(version!==rev)return;
+   output.innerHTML=`<h3>${t('共有用プレビュー','Shared preview')}</h3><p>${t('リンクと画像には、この内容だけが含まれます。','Only these details will be shared.')}</p>${ticket(shared,null,code)}${outputs(true)}<div class="bp-actions"><button data-bp="copy">${t('リンクをコピー','Copy link')}</button>${navigator.share?`<button data-bp="send">${t('共有','Share')}</button>`:''}</div><input aria-label="URL" readonly hidden value="${esc(url)}">`;
+   bindOutputs(output,true,url);output.scrollIntoView({block:'start'});track('pass_share','preview')
+  }catch{if(version===rev)output.textContent=t('QRを作れませんでした。共有項目を減らすか、再読み込みしてください。','Could not build QR. Share fewer details or reload.')}
+ };
+ fill();list();document.fonts.ready.then(()=>{if(form.isConnected&&!editing&&!f.to.value)render()})
+}
+window.ToramiPass={configure,mount,valid,read,key};
+const view=document.getElementById('pass-recipient');
+if(view){
+ const lang=new URLSearchParams(location.search).get('lang')==='en'?'en':'ja';
+ document.documentElement.lang=lang;
+ const localize=(j,e)=>lang==='ja'?j:e;
+ const all=window.TORAMI_DATA.destinations,by=id=>all.find(d=>d.id===id);
+ const cities=window.TORAMI_FEATURES({SSR:true,all,by,D:window.TORAMI_DATA,drops:new Map()}).registeredCities();
+ configure({cities,localize});
+ const switcher=document.getElementById('bp-language');
+ switcher.textContent=t('EN','JP');switcher.onclick=()=>location.replace('?lang='+t('en','ja')+location.hash);
+ function display(){
+  try{
+   const v=decode(location.hash),route=new URL(places.get(v.to).url,document.baseURI);route.searchParams.set('lang',lang);
+   view.innerHTML=`${ticket(v)}<div class="bp-actions"><a href="${esc(route.href)}">${t('旅先を見る','View destination')}</a></div>`
+  }catch{view.textContent=t('この搭乗券を開けません。リンクをご確認ください。','Invalid or unsupported ticket link.')}
+  view.insertAdjacentHTML('beforeend',`<a class="jewel-action" href="my-trip.html?lang=${lang}#boarding-pass">${t('自分の搭乗券を作る','Create your own boarding pass')}</a>`)
+ }
+ window.addEventListener('hashchange',display);document.fonts.ready.then(display);
+}
+})();
