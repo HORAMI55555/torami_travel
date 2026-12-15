@@ -606,7 +606,7 @@ body .site-header .site-nav .boutique-nav[aria-current=page]{border-color:#9372a
 #app .trip-coverage .text-link{display:inline-flex;align-items:center;padding:9px 16px}
 
 /* Crystal Jewel Couture — light surfaces and cut-stone actions */
-:root{--aqua:#146c79;--emerald:#126450;--champagne:#82582f;--rose:#95425e;--violet:#584480;--tone:var(--aqua);--pearl:linear-gradient(127deg,#fffffff2,#ecfbfbe6 56%,#f7f5ffe6);--cut:radial-gradient(100% 63% at 46% -12%,#fff9,transparent 93%),radial-gradient(90% 53% at 76% 113%,#58f7ee9e,transparent 88%),linear-gradient(125deg,#ffffff12 18%,#c9eaf225 18.2%,transparent 43%,#20234c36 78%,#ecbef530) padding-box,var(--tone);--hair:1px solid #ffffffdc;--curve:20px;--space:clamp(12px,2vw,24px);--tap:44px;--speed:180ms;--reading:1.62;--small:13px;--alert:#893348;--hue:inset 0 2px 2px #fff9,inset 1px -2px 3px #bbfff866,inset -1px 0 #e7c3f5a6,0 4px 11px #11485c20}
+:root{--aqua:#146c79;--emerald:#126450;--champagne:#82582f;--rose:#95425e;--violet:#584480;--tone:var(--aqua);--pearl:linear-gradient(127deg,#fffffff2,#ecfbfbe6 56%,#f7f5ffe6);--cut:radial-gradient(86% 42% at 48% -9%,#fff9,transparent 92%),radial-gradient(74% 41% at 64% 112%,#82fafa91,transparent 90%),linear-gradient(120deg,#e5dbff26,transparent 25%,#051c364d 64%,#feb7fa12),var(--tone);--hair:1px solid #ffffffdc;--curve:20px;--space:clamp(12px,2vw,24px);--tap:44px;--speed:180ms;--reading:1.62;--small:13px;--alert:#893348;--hue:inset 0 2px 2px #fff9,inset 1px -2px 3px #bbfff866,inset -1px 0 #e7c3f5a6,0 4px 11px #11485c20}
 #app :is(.site-nav a,.jewel-action,.button,.trip-tabs button,.rank-tabs button,.heart,.media-heart,.jc button){text-shadow:none;filter:none;transform:none;transition:background-color var(--speed),box-shadow var(--speed),border-color var(--speed)}
 #app :is(button,a,input,select,summary,textarea):focus-visible,.jc :focus-visible{outline:2px solid #155e72;outline-offset:2px}
 #app :is(.site-nav a[aria-current],.trip-tabs [aria-selected=true],.wf-tags [aria-pressed=true],.live-atlas [data-mode][aria-pressed=true]){border-color:#518692;box-shadow:inset 0 2px 2px #ffffffe8,0 1px 4px #05484e20;background:var(--jewel-primary);color:#123d50}
@@ -665,3 +665,22 @@ body .site-header .site-nav .boutique-nav[aria-current=page]{border-color:#9372a
 
 #release-desk .jc-grid>*{min-width:0}#release-desk :is(input,textarea,select){max-width:100%;width:100%}#release-desk pre{max-height:28rem;overflow:auto}#release-desk{overflow-wrap:anywhere}
 .jc-date{grid-column:1/-1;text-align:left;padding:6px 0 6px 12px;border-left:3px solid var(--aqua);margin:6px 0}.jc-tile{overflow-wrap:anywhere}.jc button:focus-visible,.jc summary:focus-visible{outline:2px solid #225474;outline-offset:3px}
+:root{--danger:#842237;--smooth:12px;--body-size:16px;--line:#6299a966}
+.wayfinder{width:min(94%,820px);margin:12px auto;text-align:center}
+.wayfinder .jc-line{justify-content:center;gap:16px}
+#app .jc :is(button,.jc-btn):hover,.jc .is-hover{border-color:#276578}
+#app .jc button:active,.jc .is-active{box-shadow:inset 0 2px 6px #093b4b32}
+#app .jc [aria-busy=true],#app .jc button:disabled{cursor:default;opacity:.71}
+#app .jc [aria-invalid=true],#app .jc [data-op=delete],#app #trip-delete{border:1px solid var(--danger);color:var(--danger);background:var(--pearl)}
+#app .jc [role=alert]{color:var(--danger)}
+#planner-form>details{margin:10px 0;background:var(--pearl);padding:0 14px;border-radius:var(--smooth)}
+#planner-form summary{min-height:44px;padding:10px 0;cursor:pointer}
+#planner-form details[open]{padding-bottom:14px}
+#app .jc progress{accent-color:#106073;max-width:100%}
+#app .jc [aria-pressed=true]{border-color:var(--tone);box-shadow:var(--hue),inset 0 -3px 0 #c3fbff}
+#app .jc .jc-line{row-gap:9px}
+#app .jc form :is(input,select,textarea),#app #planner-form :is(input,select,textarea){font-size:16px}
+#app .jc table{width:100%;border-collapse:collapse;text-align:start;font-variant-numeric:tabular-nums}
+#app .jc :is(td,th){padding:8px 4px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.jc .measure{max-width:68ch;line-height:var(--reading)}
+@media print{#planner-form details>*{display:block}}

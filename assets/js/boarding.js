@@ -56,6 +56,13 @@ async function qr(url){
 // Geometry follows the supplied 360px specimen. Everything below the perforation
 // shares the same coordinate system as the two semicircular cutouts.
 function ticket(v,id='',code=''){
+ const facets={
+ 'aquamarine':['#0a526d','#197a8c','#145773','#247987','#145773','.15','.20','.6'],
+ 'emerald':['#042e39','#087360','#034d42','#1b7257','#093340','.34','.29','.88'],
+ 'champagne':['#634023','#906329','#654726','#936934','#714e35','.12','.58','.78'],
+ 'rose-quartz':['#783450','#b24f6d','#873f63','#9f5372','#753958','.21','.36','.87'],
+ 'amethyst':['#382466','#775197','#472d70','#624e9b','#3b2a61','.43','.19','.72']
+ }[v.color]||['#145773','#197a8c','#145773','#197a8c','#145773','.15','.2','.7'];
  const uid='bp'+(++serial),p=v.example?{ja:'ストックホルム',en:'Stockholm'}:places.get(v.to),ink=themes.find(c=>c[0]===v.color)?.[3]||themes[0][3];
  const dateText=pretty(v.start),passenger=v.name||'YOUR NAME',number=String(id||'—').padStart(id?2:1,'0');
  const ctx=document.createElement('canvas').getContext('2d');
@@ -76,15 +83,15 @@ function ticket(v,id='',code=''){
  const h=code?746:596;
  return `<svg class="bp-paper" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 ${h}" width="360" height="${h}" role="img" aria-label="${esc([v.origin,p?.en,passenger,dateText,v.style].join(' · '))}">
  <defs>
- <linearGradient id="${uid}shine" x2="0" y2="1"><stop stop-color="#fffffa" stop-opacity=".62"/><stop offset=".28" stop-color="#fff" stop-opacity=".04"/><stop offset=".72" stop-color="#0f264e" stop-opacity=".16"/><stop offset="1" stop-color="#aeffff" stop-opacity=".28"/></linearGradient>
- <linearGradient id="${uid}band" x2="1" y2=".25"><stop stop-color="${ink}"/><stop offset=".55" stop-color="${ink}"/><stop offset="1" stop-color="#545b94"/></linearGradient>
+ <linearGradient id="${uid}shine" x2="0" y2="1"><stop stop-color="#fffffa" stop-opacity=".65"/><stop offset=".12" stop-color="#defbff" stop-opacity=".15"/><stop offset=".28" stop-color="#fff" stop-opacity=".04"/><stop offset=".72" stop-color="#0f264e" stop-opacity=".16"/><stop offset="1" stop-color="#aeffff" stop-opacity=".28"/></linearGradient>
+ <linearGradient id="${uid}band" x2="1" y2="${facets[5]}">${[0,facets[6],(+facets[6]+ +facets[7])/2,facets[7],1].map((offset,i)=>`<stop offset="${offset}" stop-color="${facets[i]}"/>`).join('')}</linearGradient>
  <linearGradient id="${uid}pearl" x2=".95" y2=".85"><stop stop-color="#fffef7"/><stop offset=".58" stop-color="#fcfbf9"/><stop offset="1" stop-color="#f1f3fa"/></linearGradient>
  <pattern id="${uid}dot" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".68" fill="#367d86" fill-opacity=".11"/></pattern>
  <pattern id="${uid}bars" width="27" height="40" patternUnits="userSpaceOnUse"><path fill="#355d6b" d="M0 0h2v40H0z M4 0h1v40H4z M8 0h3v40H8z M12 0h1v40H12z M16 0h4v40H16z M23 0h1v40H23z"/></pattern>
  <clipPath id="${uid}edge"><path d="M15 0H345Q360 0 360 15V430a12 12 0 0 0 0 24V${h-15}q0 15-15 15H15Q0 ${h} 0 ${h-15}V454a12 12 0 0 0 0-24V15Q0 0 15 0Z"/></clipPath>
  </defs><g clip-path="url(#${uid}edge)">
  <rect width="360" height="100%" fill="url(#${uid}pearl)"/><rect width="360" height="100%" fill="url(#${uid}dot)"/>
- <rect width="360" height="59" fill="url(#${uid}band)"/><path d="M0 0H360L260 9 125 4 0 28Z" fill="#fff" opacity=".13"/><path d="M0 55L100 40 194 59H0Z M230 0H320L270 30Z" fill="#d4baff" opacity=".09"/><rect width="360" height="59" fill="url(#${uid}shine)"/><image href="${globe}" x="19" y="18" width="24" height="24"/>
+ <rect width="360" height="59" fill="url(#${uid}band)"/><path d="M0 0H360L260 9 125 4 0 28Z" fill="#fff" opacity=".13"/><path d="M0 55L100 40 194 59H0Z M230 0H320L270 30Z" fill="#d4baff" opacity=".09"/><rect width="360" height="59" fill="url(#${uid}shine)"/><path d="M4 9Q110 ${+facets[6]*23} 185 5T356 10" stroke="#fff" fill="none" opacity=".38"/><path d="M1 57Q190 46 359 57" stroke="#ccf4ff" fill="none" opacity=".28"/><image href="${globe}" x="19" y="18" width="24" height="24"/>
  ${text('TORAMI TRAVEL',49,35,16,174,false,false,.65,'white')}
  ${text('BOARDING PASS',340,25,10.5,114,true,true,1.2,'white')+text(t('旅の記念搭乗券','Souvenir ticket'),340,41,10,110,true,true,.5,'white')}
  ${cap('FROM',21,92)+cap('TO',339,92,true)}
@@ -154,8 +161,8 @@ function bindOutputs(box,shared=false,url=''){
     holder.innerHTML=copy;document.body.append(holder);document.body.classList.add('bp-printing');
     const reset=()=>{holder.remove();document.body.classList.remove('bp-printing');window.removeEventListener('afterprint',reset)};
     window.addEventListener('afterprint',reset,{once:true});
-    track('pass_export',shared?'public_print':'private_print');
-    try{await document.fonts.ready;window.print()}catch(err){reset();throw err}
+    
+    try{await document.fonts.ready;window.print();track("pass_print_dialog")}catch(err){reset();throw err}
    }else if(op==='copy'){
     await navigator.clipboard.writeText(url);status.textContent=t('リンクをコピーしました','Link copied');track('pass_share','copy')
    }else if(op==='send'){
@@ -174,18 +181,20 @@ function mount(panel,trips){
  panel.innerHTML=`<div data-no-translate class="bp-wrap">
  <div class="bp-intro"><small>✧　 YOUR NEXT JOURNEY 　✧</small><h2>The Jewel Boarding Pass</h2><p>${t('いつか行きたい場所へ、あなただけの搭乗券を。','A keepsake for the places you dream of.')}</p></div>
  <div class="bp-grid"><div class="bp-live"><div id="bp-view"></div><div id="bp-private" hidden>${outputs()}</div></div>
- <div><form class="bp-form" id="bp-form" novalidate><h3>${t('搭乗券を編集','Edit your ticket')}</h3>
+ <div><form class="bp-form" id="bp-form" novalidate><h3>${t('かんたん発券','Quick Create')}</h3>
+ <label>${t('目的地を検索','Find a destination')}<input name="find" type="search" placeholder="${t('国・都市名','Country or city')}"></label>
+ <label>${t('目的地（必須）','To (required)')}<select name="to" required></select></label>
+ <label>${t('ニックネーム（任意）','Nickname (optional)')}<input name="passenger" maxlength="36" autocomplete="off" placeholder="YOUR NAME"></label>
+ <fieldset><legend>${t('宝石カラー','Jewel colour')}</legend>${themes.map(([id,en,ja,color],i)=>`<label style="--stone:${color}"><input type="radio" name="color" value="${id}" ${i?'':'checked'}><span>${t(ja,en)}</span></label>`).join('')}</fieldset>
+ <p>${t('日付未定なら、そのままDream Ticketに。','Dates undecided? Start with a Dream Ticket.')}</p><details id="bp-options"><summary>${t('詳細設定・保存した計画','Details & saved plans')}</summary>
  ${trips.length?`<label>${t('保存した計画から入力','Fill from a saved plan')}<select id="bp-plans"><option value="">${t('旅行を選択','Choose a trip')}</option>${trips.map((p,i)=>`<option value="${i}">${esc(p.title)}</option>`).join('')}</select></label>`:''}
  <label>${t('旅行名（私用）','Journey title · private')}<input name="triptitle" maxlength="100"></label>
  <label>Edition<select name="edition">${editions.map(v=>`<option>${v}</option>`).join('')}</select></label>
- <label>${t('ニックネーム（任意）','Nickname (optional)')}<input name="passenger" maxlength="36" autocomplete="off" placeholder="YOUR NAME"></label>
  <label>${t('出発地','From')}<input name="origin" maxlength="38" placeholder="${t('出発地または未定','Place or TBD')}"></label>
- <label>${t('目的地を検索','Find a destination')}<input name="find" type="search" placeholder="${t('国・都市名','Country or city')}"></label>
- <label>${t('目的地（必須）','To (required)')}<select name="to" required></select></label>
  <div class="bp-pair"><label>${t('出発日','Departure')}<input type="date" name="start"></label><label>${t('帰国日','Return')}<input type="date" name="end"></label></div>
  <label>${t('または日数（日付未定でも入力可）','Or duration in days')}<input type="number" min="1" max="3660" step="1" name="days" placeholder="TBD"></label>
  <label>${t('旅のスタイル','Travel style')}<select name="style">${styles.map(v=>`<option>${v}</option>`).join('')}</select></label>
- <fieldset><legend>${t('宝石カラー','Jewel colour')}</legend>${themes.map(([id,en,ja,color],i)=>`<label style="--stone:${color}"><input type="radio" name="color" value="${id}" ${i?'':'checked'}><span>${t(ja,en)}</span></label>`).join('')}</fieldset>
+ </details>
  <p id="bp-error" role="alert"></p><div class="bp-actions"><button type="button" id="bp-jump">${t("確認","Preview")}</button><button id="bp-save">${t('搭乗券を保存','Save ticket')}</button><button type="reset">${t('新規作成','New ticket')}</button></div><p role="status" id="bp-status"></p>
  </form><section class="bp-form" id="bp-share"><h3>${t('共有する情報','What to share')}</h3>
  <p>${t('目的地・色・スタイルを共有します。追加で含めたい情報だけ選択してください。','Destination, colour and style are shared. Include optional details below.')}</p>
@@ -209,6 +218,7 @@ function mount(panel,trips){
   hide();status.textContent='';
   const v=readForm(),valid=!!ok(v)&&!f.days.validity.badInput;
   fail.textContent=valid||!v.to?'':t('日付の順序・日数（1〜3660日）と入力文字を確認してください。','Check dates, duration (1–3660 days) and text.');
+  if(!valid&&v.to)$("#bp-options").open=true;
   const example={origin:'Tokyo',example:true,style:'Dream Escape',color:v.color,start:'2027-06-18',days:7};
   $('#bp-view').innerHTML=valid?ticket(v,editing)+`<p>${countdown(v)}</p>`:`<p>${t('デザイン見本・未保存','Example · not saved')}</p>`+ticket(example,1);
   $('#bp-private').hidden=!valid;$('#bp-make').disabled=!valid;
@@ -218,6 +228,7 @@ function mount(panel,trips){
   if(f.end.value)f.days.value=f.start.value&&f.end.value>=f.start.value?day(f.end.value)-day(f.start.value)+1:'';
  }
  function fill(v={},id=null){
+  form.dataset.editing=id||'';
   editing=id;f.triptitle.value=v.triptitle||"";f.edition.value=v.edition||(v.start?editions[1]:editions[0]);f.find.value='';destinations(v.to);f.passenger.value=v.name||'';f.origin.value=v.origin||'';
   f.start.value=v.start||'';f.end.value=v.end||'';f.days.value=v.days||'';f.style.value=v.style||styles[0];f.color.value=v.color||themes[0][0];
   panel.querySelectorAll('#bp-share input').forEach(c=>c.checked=false);
@@ -292,7 +303,7 @@ function mount(panel,trips){
    const url=new URL('boarding-pass.html?lang='+t('ja','en')+encode(shared),document.baseURI).href;
    const code=await qr(url);if(version!==rev)return;
    output.innerHTML=`<h3>${t('共有用プレビュー','Shared preview')}</h3><p>${t('リンクと画像には、この内容だけが含まれます。','Only these details will be shared.')}</p>${ticket(shared,null,code)}${outputs(true)}<div class="bp-actions"><button data-bp="copy">${t('リンクをコピー','Copy link')}</button>${navigator.share?`<button data-bp="send">${t('共有','Share')}</button>`:''}</div><input aria-label="URL" readonly hidden value="${esc(url)}">`;
-   bindOutputs(output,true,url);output.scrollIntoView({block:'start'});track('pass_share','preview')
+   bindOutputs(output,true,url);output.scrollIntoView({block:'start'});track('pass_preview')
   }catch{if(version===rev)output.textContent=t('QRを作れませんでした。共有項目を減らすか、再読み込みしてください。','Could not build QR. Share fewer details or reload.')}
  };
  fill();list();
@@ -300,6 +311,7 @@ function mount(panel,trips){
  if(plan>=0){$('#bp-plans').value=plan;$('#bp-plans').dispatchEvent(new Event('change'))}
  else if(places.has(q.get('place')))fill({to:q.get('place')});
  if(q.has('ticket'))try{const row=read().find(r=>String(r.id)===q.get('ticket'));if(row)fill({...row.ticket,triptitle:row.title,plan:row.plan},row.id)}catch{}
+ form.addEventListener('resume-edit',()=>{const id=form.dataset.editing;editing=id?read().find(x=>String(x.id)===id)?.id:null;dates();render();if(editing)$('#bp-save').textContent=t('変更を保存','Update ticket')});
  document.fonts.ready.then(()=>{if(form.isConnected&&!editing&&!f.to.value)render()})
 }
 window.ToramiPass={configure,mount,valid,read,key};
@@ -313,11 +325,17 @@ if(view){
  configure({cities,localize});
  const switcher=document.getElementById('bp-language');
  switcher.textContent=t('EN','JP');switcher.onclick=()=>location.replace('?lang='+t('en','ja')+location.hash);
- function display(){
+ let request=0;
+ async function display(){
+  const version=++request;view.replaceChildren();
   try{
    const v=decode(location.hash),route=new URL(places.get(v.to).url,document.baseURI);route.searchParams.set('lang',lang);
-   view.innerHTML=`${ticket(v)}<div class="bp-actions"><a href="${esc(route.href)}">${t('旅先を見る','View destination')}</a></div>`
-  }catch{view.textContent=t('この搭乗券を開けません。リンクをご確認ください。','Invalid or unsupported ticket link.')}
+   const shareURL=new URL('boarding-pass.html?lang='+lang+encode(v),document.baseURI).href;
+   const qrPath=await qr(shareURL);
+   if(version!==request)return;
+   view.innerHTML=`${ticket(v,null,qrPath)}${outputs(true)}<div class="bp-actions"><a href="${esc(route.href)}">${t('旅先を見る','View destination')}</a></div>`
+   bindOutputs(view,true,shareURL);
+  }catch{if(version!==request)return;view.textContent=t('この搭乗券を開けません。リンクをご確認ください。','Invalid or unsupported ticket link.')}
   view.insertAdjacentHTML('beforeend',`<a class="jewel-action" href="my-trip.html?lang=${lang}#boarding-pass">${t('自分の搭乗券を作る','Create your own boarding pass')}</a>`)
  }
  window.addEventListener('hashchange',display);document.fonts.ready.then(display);

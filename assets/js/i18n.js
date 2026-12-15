@@ -55,14 +55,32 @@ function syncHomeMetadata(language) {
  document.querySelector('meta[property="og:locale"]').content = language === 'en' ? 'en_US' : 'ja_JP';
  document.querySelector('meta[property="og:locale:alternate"]').content = language === 'en' ? 'ja_JP' : 'en_US';
 }
-function translatePage(){if(document.body.dataset.page==='home') syncHomeMetadata(language);const toggle=document.getElementById('language-toggle');if(toggle){const label=language==='en'?'JP':'EN',aria=language==='en'?'Switch to Japanese':'Switch to English';if(toggle.textContent!==label)toggle.textContent=label;if(toggle.getAttribute('aria-label')!==aria)toggle.setAttribute('aria-label',aria);if(toggle.getAttribute('lang')!==(language==='en'?'ja':'en'))toggle.setAttribute('lang',language==='en'?'ja':'en');}document.documentElement.lang=language;if(language!=='en')return;
+function updateRoute(){
+ const info=document.body.dataset;if(info.page==='home')return;
+ const get=s=>document.querySelector(s),canonical=get('link[rel=canonical]');if(!canonical)return;
+ for(const key of ['ja','en','x-default']){
+  const node=get('link[hreflang="'+key+'"]');if(!node)continue;
+  if(info.cityRoute)node.href='https://horami55555.github.io/torami_travel/city.html?'+info.cityRoute+(key==='en'?'&lang=en':'');
+  if(key===language){canonical.href=node.href;const meta=get('meta[property="og:url"]');if(meta)meta.content=node.href}
+ }
+ for(const [key,locale] of [['og:locale',language==='en'?'en_US':'ja_JP'],['og:locale:alternate',language==='en'?'ja_JP':'en_US']]){
+  const el=get('meta[property="'+key+'"]');if(el)el.content=locale;
+ }
+ if(info.cityRoute&&language==='ja'){
+  const title=info.cityName+'の旅｜TORAMI TRAVEL',desc=info.cityName+'の旅行ガイド。登録された写真や宿・体験を確認し、自分の旅に追加できます。';
+  if(document.title!==title)document.title=title;
+  for(const el of document.querySelectorAll('meta[name=description],meta[property="og:description"],meta[name="twitter:description"]'))el.content=desc;
+  for(const el of document.querySelectorAll('meta[property="og:title"],meta[name="twitter:title"]'))el.content=title;
+ }
+}
+function translatePage(){updateRoute();if(document.body.dataset.page==='home') syncHomeMetadata(language);const toggle=document.getElementById('language-toggle');if(toggle){const label=language==='en'?'JP':'EN',aria=language==='en'?'Switch to Japanese':'Switch to English';if(toggle.textContent!==label)toggle.textContent=label;if(toggle.getAttribute('aria-label')!==aria)toggle.setAttribute('aria-label',aria);if(toggle.getAttribute('lang')!==(language==='en'?'ja':'en'))toggle.setAttribute('lang',language==='en'?'ja':'en');}document.documentElement.lang=language;if(language!=='en')return;
 translateTree(document.getElementById('app')||document.body);
 if(document.body.dataset.page==='home' && document.querySelector('link[hreflang=en][data-title]'))return;
 const d=data.destinations.find(x=>x.id===document.body.dataset.destination),page=document.body.dataset.page||'home';
 const titles={boutique:'TORAMI BOUTIQUE','travel-planner':'The Jewel Travel Planner','jewel-planner':'Personalize Your Planner',reviews:'Stays & Experiences',discover:'Discover | TORAMI TRAVEL',compare:'Compare destinations | TORAMI TRAVEL',calendar:'Travel calendar | TORAMI TRAVEL',mytrip:'My Trip | TORAMI TRAVEL',personality:'Travel personality | TORAMI TRAVEL',quiz:'Travel Quiz | TORAMI TRAVEL',insights:'TORAMI INSIGHTS',privacy:'Privacy | TORAMI TRAVEL',contact:'Contact | TORAMI TRAVEL',disclaimer:'Disclaimer | TORAMI TRAVEL',city:'City guide | TORAMI TRAVEL',home:'TORAMI TRAVEL | Crystal world map & travel inspiration',destinations:'Explore 197 countries | TORAMI TRAVEL',gacha:'Travel Gacha & travel personality quiz | TORAMI TRAVEL',rankings:'Honest travel rankings | TORAMI TRAVEL',diary:'Travel Diary | TORAMI TRAVEL',about:'About TORAMI TRAVEL','404':'Page not found | TORAMI TRAVEL'};
-const title=document.body.dataset.collectionTitle?document.body.dataset.collectionTitle+' | TORAMI TRAVEL':d?d.en+' travel, photographs & personal ratings | TORAMI TRAVEL':titles[page]||'TORAMI TRAVEL';if(document.title!==title)document.title=title;
+const title=document.body.dataset.cityName?document.body.dataset.cityName+' | TORAMI TRAVEL':document.body.dataset.collectionTitle?document.body.dataset.collectionTitle+' | TORAMI TRAVEL':d?d.en+' travel guide | TORAMI TRAVEL':titles[page]||'TORAMI TRAVEL';if(document.title!==title)document.title=title;
 const descriptions={home:'Discover the world beyond the map. Explore a crystal world map, discover 197 countries, and find your next destination with Travel Gacha.',destinations:'Browse destination-inspired images of 197 countries. Filter by region or travel mood, and save your favourites in this browser.',gacha:'Choose your travel mood and give the capsule machine a spin. Discover a destination, explore its guide, and share your travel result.',rankings:'Personal recommendations from my own travels, ranked for scenery, food, value, solo travel and places I would return to.',diary:'Photographs from my travels, and a few words about the moments behind them.',about:'TORAMI TRAVEL is my travel journal and a place to dream about where to go next.','404':'This page could not be found. Explore destinations to find your next trip.'};
-const desc=document.body.dataset.collectionEn|| (d?'Discover '+d.en+' through destination artwork, personal travel notes, ratings, trip planning and photographs.':descriptions[page]||descriptions.home);
+const desc=document.body.dataset.cityName?'Plan a trip to '+document.body.dataset.cityName+' and explore available travel notes.':document.body.dataset.collectionEn|| (d?'Discover '+d.en+' through destination artwork, available travel data and trip planning tools.':descriptions[page]||descriptions.home);
 const imageAlt=document.querySelector('meta[property="og:image:alt"]');if(imageAlt){const value=text(imageAlt.content);if(value!==imageAlt.content)imageAlt.content=value;}
 for(const ld of document.querySelectorAll('script[type="application/ld+json"]')){try{const json=JSON.parse(ld.textContent);if(json.inLanguage!=='en'){json.inLanguage='en';json.name=title;json.description=desc;ld.textContent=JSON.stringify(json);}}catch{}}
 for(const selector of ['meta[name="description"]','meta[property="og:description"]','meta[name="twitter:description"]']){const el=document.querySelector(selector);if(el&&el.content!==desc)el.content=desc}for(const selector of ['meta[property="og:title"]','meta[name="twitter:title"]']){const el=document.querySelector(selector);if(el&&el.content!==title)el.content=title}
@@ -76,6 +94,41 @@ const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let node;while
 elements(root,'[alt],[aria-label],[placeholder],[title]').forEach(el=>{if(el.id==='language-toggle'||el.closest('[data-no-translate]'))return;for(const attr of ['alt','aria-label','placeholder','title'])if(el.hasAttribute(attr)){const old=el.getAttribute(attr),value=text(old);if(value!==old)el.setAttribute(attr,value)}});
 elements(root,'a[href]').forEach(a=>{const raw=a.getAttribute('href');if(!raw||raw.startsWith('#')||/^(blob:|data:|mailto:|tel:)/.test(raw))return;try{const u=new URL(raw,document.baseURI);if(u.origin===location.origin&&(/\.html$/.test(u.pathname)||u.pathname.endsWith('/'))){u.searchParams.set('lang','en');const next=u.pathname+u.search+u.hash;if(a.getAttribute('href')!==next)a.setAttribute('href',next)}}catch{}});
 }
-document.addEventListener('click',e=>{if(e.target.closest('#language-toggle')){e.preventDefault();const next=language==='en'?'ja':'en';try{localStorage.setItem('torami-language',next)}catch{}const u=new URL(location.href);u.searchParams.set('lang',next);location.assign(u.href)}});
+
+// One-shot tab-local hand-off. Never put form values into the URL or analytics.
+const hand='torami-swap',draftSelectors=['#planner-form','#board-info','#js-entry','#bp-form','#match form','#passport-meta','.journey textarea','#jc-limit'];
+function keepInput(url){
+ const forms={};
+ for(const sel of draftSelectors){
+  const f=document.querySelector(sel);if(!f)continue;
+  forms[sel]=[...f.querySelectorAll('input,textarea,select'),...(f.matches('textarea,input')?[f]:[])].map(e=>[e.name,e.type,e.value,e.checked]);
+ }
+ const val=s=>document.querySelector(s);
+ const tab=val('.journey [data-op^="tab:"][aria-pressed=true]')?.dataset.op;
+ if(Object.keys(forms).length||tab)try{
+  sessionStorage.setItem(hand,JSON.stringify({forms,url,tab,at:Date.now(),trip:val('#trip-panel')?.dataset.plan,board:val('#board-info')?.dataset.board,record:val('#js-entry')?.dataset.record,editing:val('#bp-form')?.dataset.editing,open:['bp-options','match','plan-pack','plan-money','free-days'].filter(id=>val('#'+id)?.open)}))
+ }catch{return confirm(language==='ja'?'入力中の内容を引き継げません。切り替えますか？':'Unsaved input cannot be retained. Switch language?')}
+ return true
+}
+window.addEventListener('load',()=>{
+ let d;try{d=JSON.parse(sessionStorage.getItem(hand));sessionStorage.removeItem(hand)}catch{return}
+ if(!d||d.url!==location.href||Date.now()-d.at>30000)return;
+ const button=(key,n)=>{if(/^\d+$/.test(n))document.querySelector('.journey [data-op="'+key+':'+n+'"]')?.click()};
+ if(d.tab)button('tab',d.tab.slice(4));if(d.record)button('edit',d.record);
+ if(d.board==='-1')document.querySelector('[data-op=new]')?.click();else button('open',d.board);
+ for(const sel of draftSelectors){
+  const f=document.querySelector(sel);if(!f||!d.forms[sel])continue;
+  const elems=[...f.querySelectorAll('input,textarea,select'),...(f.matches('textarea,input')?[f]:[])];
+  d.forms[sel].forEach(([name,type,v,checked],i)=>{const e=elems[i];if(!e||e.type!==type||e.name!==name)return;
+   if(type==='checkbox'||type==='radio')e.checked=checked;
+   else if(e.tagName!=='SELECT'||[...e.options].some(o=>o.value===v))e.value=v
+  });
+  if(sel==='#bp-form'){f.dataset.editing=d.editing||'';f.dispatchEvent(new Event('resume-edit'))}
+  if(sel==='#planner-form'||sel==='#jc-limit')f.dispatchEvent(new Event('input',{bubbles:true}));
+  if(sel==='#match form'&&(d.open.includes('match')||f.closest('section#match')))f.requestSubmit()
+ }
+ for(const id of d.open)if(draftSelectors.includes('#'+id)||['bp-options','match','plan-pack','plan-money','free-days'].includes(id)){const el=document.getElementById(id);if(el)el.open=true}
+},{once:true});
+document.addEventListener('click',e=>{if(e.target.closest('#language-toggle')){e.preventDefault();const next=language==='en'?'ja':'en';const u=new URL(location.href);u.searchParams.set('lang',next);if(!keepInput(u.href))return;try{localStorage.setItem('torami-language',next)}catch{}location.assign(u.href)}});
 const observer=new MutationObserver(queue);function observe(){if(language==='en')observer.observe(document.getElementById('app')||document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['aria-label','alt','placeholder','title']});}translatePage();observe();
 })();

@@ -84,7 +84,7 @@
     const L=st.lang,loc=(ja,en)=>tr(L,ja,en),city=text(item.city,L),title=text(item.name,L);
     const review=text(item.review,L),overall=score(item,'overall'),metric=score(item,st.metric);
     const mark=st.view==='rank'?metric:overall, metricName=fields[st.view==='rank'?st.metric:'overall'][L==='en'?1:0];
-    const actualURL=item.bookingPending?'':verifiedUrl(item.booking?.url),affURL=actualURL && verifiedUrl(item.booking?.affiliateUrl);
+    const actualURL=item.bookingPending?'':verifiedUrl(item.booking?.url),ad=item.booking,affURL=actualURL&&ad.active===true&&ad.provider&&ad.productId&&ad.checkedAt&&ad.disclosure&&verifiedUrl(ad.affiliateUrl);
     const current=money(item.currentPrice,L),rates=Object.keys(fields).filter(k=>score(item,k)!==null && k!=='overall');
     const label=saved?loc('保存を解除','Unsave review'):loc('My Tripに保存','Save to My Trip');
     const tag=typeof item.period==='string' && /^[\d.\s\-–/〜~年月日]+$/.test(item.period) && (L==='ja'||!/[年月日]/.test(item.period)) ? item.period : item.date;
@@ -113,7 +113,8 @@
       ${rates.length?`<dl class="rg-ratings">${rates.map(k=>`<div><dt>${esc(text({ja:fields[k][0],en:fields[k][1]},L))}</dt><dd>◇ ${score(item,k)} / 5</dd></div>`).join('')}</dl>`:''}
       ${text(item.duration,L)?`<p>${loc('所要時間','Duration')} · ${esc(text(item.duration,L))}</p>`:''}
       ${current?`<p><strong>${loc('参考料金','Reference price')} · ${esc(current)} / ${esc(priceUnit)}</strong><small>${esc([sourceChecked,text(item.currentPrice.conditions,L)].filter(Boolean).join(' · '))}</small></p>`:''}
-      ${actualURL?`<a class="rg-offsite" data-rg-booking="${esc(item.id)}" href="${esc(affURL || actualURL)}" target="_blank" rel="${affURL?'sponsored ':''}noopener noreferrer">${esc(item.booking.provider)} · ${loc('最新料金を確認','Check current rates')} ↗</a>${affURL?`<small>${loc('広告リンク','Sponsored link')}</small>`:''}`:''}</details>`:''}
+      ${affURL?`<p>${loc('広告・提携リンク','Ad · Affiliate link')} · ${esc(ad.disclosure)} ${esc(ad.conditions||'')} ${esc(ad.coupon||'')}</p>`:''}
+      ${actualURL?`<a class="rg-offsite"  data-rg-booking="${esc(item.id)}" href="${esc(affURL || actualURL)}" target="_blank" rel="${affURL?'sponsored ':''}noopener noreferrer">${esc(item.booking.provider)} · ${loc('最新料金を確認','Check current rates')} ↗</a>${affURL?`<small>${loc('広告リンク','Sponsored link')}</small>`:''}`:''}</details>`:''}
       <footer><a href="contact.html?review=${encodeURIComponent(item.id)}">${loc('この記録について相談','Ask about this review')}</a> · ${st.fixed===item.countryId&&city?`<a href="${esc(cityUrl(item,L))}">${esc(city)} · ${loc('都市の情報','City guide')} ↗</a>`:`<a href="${esc(detailUrl(item,L))}">${esc(country(item.countryId,L))} · ${loc('旅ガイド','Travel guide')} ↗</a>`}</footer></article>`;
   }
   function options(list,value){
@@ -192,7 +193,7 @@
         })();
         document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();context.track?.('compare_use');return
       }
-      if(t.rgBooking){context.track?.('review_booking_link',t.rgBooking);return}
+      if(t.rgBooking){context.track?.(e.target.closest('[rel~=sponsored]')?'affiliate_outbound':'review_booking_link',t.rgBooking);return}
       if(t.rgSave){
         const adding=!savedIDs().has(t.rgSave);
         if(!context.toggleSaved || context.toggleSaved(t.rgSave)===false)return;

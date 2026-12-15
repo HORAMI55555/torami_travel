@@ -32,7 +32,10 @@ const rankOptions={dailyCost:'旅費が手頃な順',arrivals:'国際観光客�
 const nav=[['home','Home','ホーム','index.html'],['destinations','Explore','旅先を探す','destinations.html'],['discover','Discover','旅を楽しむ','discover.html'],['mytrip','My Trip','マイ旅','my-trip.html'],['diary','Journal','旅の記録','diary.html'],['boutique','Boutique','ショップ','boutique.html']];
 const globe='<img class="brand-globe" src="assets/torami-crystal/icons/globe-72.webp" srcset="assets/torami-crystal/icons/globe-72.webp 2x, assets/torami-crystal/icons/globe-108.webp 3x" decoding="async" alt="" width="36" height="36">';
 let favorites=[];try{const v=JSON.parse(localStorage.getItem('torami-saved')||'[]');favorites=Array.isArray(v)?v:[]}catch{}
-let lastResult=null,lastTrigger=null;const track=(event,id='')=>{if(location.hostname==='horami55555.github.io')try{window.goatcounter?.count({path:'torami-'+event+(id?'-'+id:''),title:event,event:true})}catch{}};
+let lastResult=null,lastTrigger=null;const track=(event,id='')=>{if(location.hostname==='horami55555.github.io'&&/^[a-z0-9_/-]{1,90}$/i.test(event))try{
+ const tag=/^(ja|en|copy|native|public_png|private_png|add|remove|any|all|email|instagram)$/.test(id)?id:'';
+ const emit=()=>{try{window.goatcounter?.count?.({path:'torami-'+event+(tag?'-'+tag:''),title:event,event:true,referrer:''})}catch{}};
+ if(typeof window.goatcounter?.count==='function')emit();else if(document.readyState!=='complete')window.addEventListener('load',emit,{once:true})}catch{}};
 const btn=(label,url,soft=false)=>`<a class="button ${soft?'soft':''}" href="${esc(url)}">${label}<span aria-hidden="true">↗</span></a>`;
 const head=(en,ja,copy='')=>`<header class="page-intro wrap"><h1>${en}</h1><p class="ja-title">${ja}</p>${copy?`<p class="intro-copy">${copy}</p>`:''}</header>`;
 const title=(en,ja,link='')=>`<div class="section-heading"><div><p class="eyebrow">${en}</p><h2>${ja}</h2></div>${link?`<a class="text-link" href="${link}">すべて見る ↗</a>`:''}</div>`;
@@ -428,7 +431,7 @@ function diaryList(country){const entries=D.diaries.filter(s=>s.published&&(!cou
 function imagePolicy(){return `<section class="wrap image-policy" id="image-info"><h2>${F.t('画像について','About the images')}</h2><p>${F.t('国別表紙にはAIで制作したイメージビジュアルを使用しています。旅の記録には、トラみが現地で撮影した写真を掲載しています。','Destination covers include AI-generated artwork. Photographs in the travel diary were taken by TORAMI on location.')}</p><a href="diary.html">${F.t('旅の記録を見る','Open the travel diary')} →</a></section>`;}
 function about(){return `${head('The Story of TORAMI','次の旅に恋する場所。')}<section class="wrap page-body"><div class="about-panel glass"><div class="about-pearl"><span>${all.filter(d=>d.visited).length}<small>COUNTRIES VISITED</small></span></div><div><p class="eyebrow">COLLECT MOMENTS</p><h2>For the places<br>that stay with you.</h2><p>世界を旅して集めた、私だけの宝物。<br>TORAMI TRAVELは、トラみちゃんの旅の記録と、次の旅へのときめきを集める場所です。</p><p>写真から心の動く場所を探したり、ガチャで思いがけない旅先に出会ったり。本音の評価と、実際の旅の写真を、少しずつ重ねていきます。</p><a class="instagram-pill" href="${profile}" data-action="instagram_click/profile" target="_blank" rel="noopener noreferrer">Instagram @findmeoutthere25 ↗</a></div></div><div class="about-notes"><h2>このサイトの写真と記録について</h2><p>197カ国のカードは、旅先を表現するためのイメージビジュアルです。トラみちゃんが撮った写真はDiaryで紹介します。</p><p>おすすめ度とランキングは個人の体験をもとに作成します。治安・予算・季節の情報には確認日を添え、空欄を推測で補いません。</p><p>♡やチェックリストはこのブラウザ内に保存されます。アクセス解析にはGoatCounterを利用しています。</p></div></section>`;}
 function notFound(){return `${head('A little detour.','このページは見つかりませんでした。')}<div class="wrap page-body">${empty('Let’s find another path.','旅先一覧から、次に心が動く場所を探してみてね。','destinations.html')}</div>`;}
-function toggleFavorite(id){try{const ids=JSON.parse(localStorage.getItem('torami-saved')||'[]');const updated=ids.includes(id)?ids.filter(x=>x!==id):[...ids,id];localStorage.setItem('torami-saved',JSON.stringify(updated));favorites=updated;track(updated.includes(id)?'favorite_add':'favorite_remove',id);return true}catch{return false}}
+function toggleFavorite(id){try{const ids=JSON.parse(localStorage.getItem('torami-saved')||'[]');if(!Array.isArray(ids))return false;const updated=ids.includes(id)?ids.filter(x=>x!==id):[...ids,id];localStorage.setItem('torami-saved',JSON.stringify(updated));favorites=updated;track(updated.includes(id)?'favorite_add':'favorite_remove',id);return true}catch{return false}}
 // Every collection uses the same predicate for its cover, count and destination list.
 const tag = (...tags) => d => tags.some(k => d.tags?.includes(k));
 const five = metric => d => d.visited && d.ratings?.[metric] === 5;
@@ -577,7 +580,7 @@ function motionAndImpressions(){
 }
 function contactPanel(){
  const t=F.t;
- return `<section class="od-contact wrap"><header class="editorial-hero contact-hero"><img src="assets/img/covers-720/los-angeles-9.webp" alt="" width="720" height="960" decoding="async"><h1>Let’s Create Together.</h1><p>${t('旅のときめきを、世界へ。','Bring the joy of travel to the world.')}</p></header><div class="od-duo contact-routes"><article><h2>${t('メールで相談する','Email us')}</h2><p>${email}</p><a class="button" id="mail-draft" href="mailto:${email}" data-action="inquiry_click/email">${t('メールの下書きを開く','Open email draft')}</a><button type="button" class="text-button" data-copy="address">${t('アドレスをコピー','Copy address')}</button></article><article><h2>${t('Instagramで相談する','Message on Instagram')}</h2><p>@findmeoutthere25</p><a class="button" href="https://ig.me/m/findmeoutthere25" target="_blank" rel="noopener noreferrer" data-action="inquiry_click/instagram">${t('DMを開く','Open DM')} ↗</a><a href="${profile}" target="_blank" rel="noopener noreferrer" data-action="instagram_click/profile">${t('プロフィールを見る','View profile')} ↗</a></article></div><div class="contact-topics"><label for="inquiry-topic">${t('相談分野','Inquiry topic')}</label><select id="inquiry-topic">${[['','選択してください','Select a topic'],['tourism','観光地PR','Destination PR'],['hotel','ホテル・リゾート','Hotels & resorts'],['activity','ツアー・体験','Tours & activities'],['product','旅行商品','Travel products'],['photo','写真・コンテンツ制作','Photography & editorial'],['analysis','データ分析','Marketing analytics']].map(([id,ja,en])=>`<option value="${id}">${t(ja,en)}</option>`).join('')}</select><div id="topic-chips"></div></div><details><summary>${t('相談文を編集・コピー','Edit or copy the inquiry')}</summary><label for="inquiry-body">${t('相談内容','Your inquiry')}</label><textarea id="inquiry-body" rows="7"></textarea><button class="button soft" data-copy="draft">${t('相談文をコピー','Copy inquiry')}</button></details><output id="copy-status" aria-live="polite"></output></section>`;
+ return `<section class="od-contact wrap"><header class="editorial-hero contact-hero"><img src="assets/img/covers-720/los-angeles-9.webp" alt="" width="720" height="960" decoding="async"><h1>Let’s Create Together.</h1><p>${t('旅のときめきを、世界へ。','Bring the joy of travel to the world.')}</p></header><div class="jc jc-panel"><h2>Work with TORAMI</h2><p>${t('現地で撮った写真と言葉、旅費や気候のデータで、旅を選ぶ人に届く記事・動画・比較資料を制作します。未体験の内容を体験談として掲載せず、広告は明記します。','We pair first-hand photography and writing with travel costs and climate data for features, video and visual guides. We label sponsorships and keep first-hand reviews distinct.')}</p><a href="https://horami55555.github.io/photomi_gallery/ja/" rel="noopener">PHOTOMI GALLERY · ${t('写真制作のご相談','Photography collaborations')} ↗</a></div><div class="od-duo contact-routes"><article><h2>${t('メールで相談する','Email us')}</h2><p>${email}</p><a class="button" id="mail-draft" href="mailto:${email}" data-action="inquiry_click/email">${t('メールの下書きを開く','Open email draft')}</a><button type="button" class="text-button" data-copy="address">${t('アドレスをコピー','Copy address')}</button></article><article><h2>${t('Instagramで相談する','Message on Instagram')}</h2><p>@findmeoutthere25</p><a class="button" href="https://ig.me/m/findmeoutthere25" target="_blank" rel="noopener noreferrer" data-action="inquiry_click/instagram">${t('DMを開く','Open DM')} ↗</a><a href="${profile}" target="_blank" rel="noopener noreferrer" data-action="instagram_click/profile">${t('プロフィールを見る','View profile')} ↗</a></article></div><div class="contact-topics"><label for="inquiry-topic">${t('相談分野','Inquiry topic')}</label><select id="inquiry-topic">${[['','選択してください','Select a topic'],['tourism','観光地PR','Destination PR'],['hotel','ホテル・リゾート','Hotels & resorts'],['activity','ツアー・体験','Tours & activities'],['product','旅行商品','Travel products'],['content','デジタルコンテンツ制作','Digital editorial'],['photo','写真・動画','Photography & video'],['social','SNSコラボ','Social collaboration'],['analysis','旅行データ分析・可視化','Travel data & visualisation'],['other','その他','Other inquiries']].map(([id,ja,en])=>`<option value="${id}">${t(ja,en)}</option>`).join('')}</select><div id="topic-chips"></div></div><details><summary>${t('相談文を編集・コピー','Edit or copy the inquiry')}</summary><label for="inquiry-body">${t('相談内容','Your inquiry')}</label><textarea id="inquiry-body" rows="7"></textarea><button class="button soft" data-copy="draft">${t('相談文をコピー','Copy inquiry')}</button></details><output id="copy-status" aria-live="polite"></output></section>`;
 }
 function bindContact(){
  const t=F.t, topic=document.querySelector('#inquiry-topic'), body=document.querySelector('#inquiry-body');
@@ -598,8 +601,7 @@ function bindContact(){
  for(const b of document.querySelectorAll('[data-copy]'))b.onclick=async()=>{
   const value=b.dataset.copy==='address'?email:subject()+'\n\n'+body.value;
   const output=document.querySelector('#copy-status');
-  try{await navigator.clipboard.writeText(value);output.textContent=t('コピーしました','Copied')}catch{output.textContent=value;const range=document.createRange();range.selectNodeContents(output);getSelection().removeAllRanges();getSelection().addRange(range)}
-  track('inquiry_click/copy',t('ja','en'));
+  try{await navigator.clipboard.writeText(value);track('inquiry_click/copy',t('ja','en'));output.textContent=t('コピーしました','Copied')}catch{output.textContent=value;const range=document.createRange();range.selectNodeContents(output);getSelection().removeAllRanges();getSelection().addRange(range)}
  };
 }
 function sisterBrand(){
@@ -629,7 +631,7 @@ function render(){
  }else{
  let content=F.enhance(({home,destinations,country:detail,gacha,rankings,diary,about,'404':notFound,...F.pages,...shop?.pages,contact:contactPanel}[page]||notFound)());
  if(bannerList[page])content=content.replace(/^<header class="(?:page-intro|collection-hero)[^"]*">[\s\S]*?<\/header>/,'');
- root.innerHTML=`${header()}${banner()}<main id="main">${currency()}${content}${page==='discover'?dailyJewel():''}${page==='home'?sisterBrand():''}${page==='about'?imagePolicy():''}</main>${footer()}<dialog id="travel-dialog" class="travel-dialog"><button class="dialog-close" aria-label="閉じる">×</button><div id="dialog-content"></div></dialog>`;}if(!SSR){mounted=true;bind();F.bind();shop?.bind();if(!document.getElementById('torami-i18n-script')){const script=document.createElement('script');script.id='torami-i18n-script';script.src='assets/js/i18n.js?v=300';document.head.append(script)}}}
+ root.innerHTML=`${header()}${banner()}<main id="main">${currency()}${content}${page==='discover'?dailyJewel():''}${page==='home'?sisterBrand():''}${page==='about'?imagePolicy():''}</main>${footer()}<dialog id="travel-dialog" class="travel-dialog"><button class="dialog-close" aria-label="閉じる">×</button><div id="dialog-content"></div></dialog>`;}if(!SSR){mounted=true;bind();F.bind();shop?.bind();if(!document.getElementById('torami-i18n-script')){const script=document.createElement('script');script.id='torami-i18n-script';script.src='assets/js/i18n.js?v=2027g1';document.head.append(script)}}}
 function openDialog(html,trigger){lastTrigger=trigger||document.activeElement;const dialog=document.getElementById('travel-dialog');document.getElementById('dialog-content').innerHTML=html;dialog.showModal();dialog.querySelector('.dialog-close').focus();}
 function closeDialog(){document.getElementById('travel-dialog').close();lastTrigger?.focus();}
 function bind(){
@@ -648,11 +650,13 @@ function bind(){
   hideNotice=setTimeout(()=>box.replaceChildren(),undo?7000:3500)
  };
  if(page==='home'){
-  const story=document.querySelector('.home-diary'),play=document.querySelector('.play-shelf')?.closest('section'),reviews=document.querySelector('.aurora-reviews')?.closest('section');
+  root.querySelectorAll('[data-home-static]').forEach(e=>e.remove());const story=document.querySelector('.home-diary'),play=document.querySelector('.play-shelf')?.closest('section'),reviews=document.querySelector('.aurora-reviews')?.closest('section');
   if(story&&play){
+   document.querySelector('.aurora-atlas')?.insertAdjacentHTML('afterend',`<details class="jc wayfinder"><summary>${t('TORAMIの楽しみ方','Start exploring')}</summary><div class="jc-line"><a href="destinations.html#match">${t('条件から探す','Find my match')}</a><a href="travel-boards${t('','-en')}.html" >${t('憧れを集める','Collect ideas')}</a><a href="my-trip.html#planner">${t('旅を計画する','Plan')}</a><a href="discover.html">${t('遊ぶ','Play')}</a><a href="visited-countries-map${t('','-en')}.html" >${t('訪問先を記録','Remember')}</a></div></details>`);
    story.before(play);const heading=play.querySelector('h2');if(heading?.textContent==='Discover')heading.textContent='Play & Explore';
    play.insertAdjacentHTML('beforebegin',`<section class="jc jc-banner"><div aria-hidden="true" class="jc-foil"><b class="precious">TORAMI</b>BOARDING PASS<i></i></div><div><h2>Your Journey Awaits</h2><p>${t('まだ日付のない旅も、あなただけの一枚に。','A keepsake for your next adventure, even before you set a date.')}</p><a class="jc-btn precious" href="my-trip.html#boarding-pass">${t('記念搭乗券を作る','Create a boarding pass')} →</a></div></section>`)
   }
+  document.querySelector('.jc-banner .jc-btn')?.insertAdjacentHTML('afterend',` <a href="boarding-pass-maker${t('','-en')}.html" >${t('作り方と共有方法','How it works')}</a>`);
   reviews?.insertAdjacentHTML('afterend',`<section class="jc jc-banner"><img alt="" loading="lazy" src="assets/img/boutique/cover-aquamarine.webp"><div><h2>TORAMI Boutique</h2><p>${t('旅のアイデアを、手帳の最初のページへ。','Give your travel ideas a place on paper.')}</p><a class="jc-btn" href="boutique.html">${t('コレクションを見る','View collection')} →</a></div></section>`)
  }
  if(page==='privacy')document.querySelector('#main').insertAdjacentHTML('beforeend',`<section class="jc jc-panel"><h2>Journey Studio</h2>${t('ボード、予約メモ、支出、閲覧履歴や記念搭乗券はこのブラウザに保存され、端末間で自動同期されません。旅先ページで履歴の削除・無効化ができます。共有URLは暗号化されず受取人が再共有できます。配布後の取り消しはできません。バックアップは非公開で保管してください。','Boards, booking notes, spending, history and keepsakes stay in this browser without device sync. Clear or disable history on destination pages. Shared URLs are readable, forwardable and cannot be revoked. Keep backups private.')}</section>`);
@@ -661,7 +665,7 @@ function bind(){
   const daily=document.querySelector('#daily-jewel a');
   if(daily)daily.dataset.action='daily_jewel_open';
  }
- root.addEventListener('click',e=>{const link=e.target.closest('[data-action],[data-drop]');if(link)track(link.dataset.action||'drop_click/'+link.dataset.drop,F.t('ja','en'))});
+ root.addEventListener('click',e=>{if(e.target.closest('[data-mode][aria-pressed=true]'))track('atlas_interaction');const link=e.target.closest('[data-action],[data-drop]');if(link)track(link.dataset.action||'drop_click/'+link.dataset.drop,F.t('ja','en'))});
  
  window.journeyPlay?.({page,all,by,href,t:F.t,esc,drops,updateGachaCount,dailyJewel,track});
  window.JewelExplore?.({all,by,photo,esc,F,href,track,root,page,Q,drops,notice,filterDirectory,searchKey});
@@ -682,8 +686,10 @@ root.addEventListener('click',e=>{const b=e.target.closest('[data-save]');if(b){
 const entryEvent={contact:'contact_view',country:'destination_view',city:'city_view',boutique:'boutique_view','travel-planner':'planner_cover_preview',home:'home_view'}[page];
 if(entryEvent&&window.IntersectionObserver){
  const el=document.querySelector('#main');
- const io=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)&&!document.hidden){track(entryEvent);io.disconnect()}});
- if(el)io.observe(el)
+ let appeared=false;
+ const send=()=>{if(!document.hidden&&!appeared&&el){const r=el.getBoundingClientRect();if(r.bottom<=0||r.top>=innerHeight)return;appeared=true;track(entryEvent);io.disconnect();document.removeEventListener('visibilitychange',send)}};
+ const io=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting))send()});
+ if(el){io.observe(el);document.addEventListener('visibilitychange',send)}
 }
 if(page==='home'){bindMap();bindAtlasSearch();bindDistantArt()}if(page==='destinations')bindDirectory();if(page==='gacha')bindGacha();if(page==='country')bindCountry();}
 function replaceQuery(values){const q=new URLSearchParams(location.search);for(const [k,v] of Object.entries(values))q.set(k,v);for(const [k,v] of [...q])if(!v||v==='all'||v==='All')q.delete(k);history.replaceState(history.state,'',location.pathname+(q.size?'?'+q:'')+location.hash);}
