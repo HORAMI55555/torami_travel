@@ -6,7 +6,7 @@
   const accepted = {
     utm_source:['instagram','pinterest','boarding_pass','google'],
     utm_campaign:['jewel_boarding_pass','visited_map','my_travel_map','travel_boards',
-      'travel_gacha','travel_match','jewel_planner','sweden_winter','finland_travel','cancun','los_angeles']
+      'travel_gacha','travel_match','jewel_planner','sweden_winter','finland_travel','cancun','los_angeles','dream_atelier','jewel_constellation','jewel_postcard','departure_lounge','jewel_concierge']
   };
   for (const [key,list] of Object.entries(accepted)) {
     const value = params.get(key);
@@ -34,7 +34,7 @@
   const client=document.createElement('script');
   client.src='https://gc.zgo.at/count.js';
   client.referrerPolicy='no-referrer';
-  window.goatcounter={no_onload:true,no_events:true};
+  window.goatcounter={endpoint:'https://torami-travel.goatcounter.com/count',no_onload:true,no_events:true};
   client.onload=()=>{
     const gc=window.goatcounter;
     if(typeof gc.get_data!=='function'||typeof gc.count!=='function') return;

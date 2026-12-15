@@ -620,7 +620,7 @@ body .site-header .site-nav .boutique-nav[aria-current=page]{border-color:#9372a
 #app .trip-coverage .text-link{display:inline-flex;align-items:center;padding:9px 16px}
 
 /* Crystal Jewel Couture — light surfaces and cut-stone actions */
-:root{--aqua:#146c79;--emerald:#126450;--champagne:#82582f;--rose:#95425e;--violet:#584480;--tone:var(--aqua);--pearl:linear-gradient(127deg,#fffffff2,#ecfbfbe6 56%,#f7f5ffe6);--cut:radial-gradient(86% 42% at 48% -9%,#fff9,transparent 92%),radial-gradient(74% 41% at 64% 112%,#82fafa91,transparent 90%),linear-gradient(120deg,#e5dbff26,transparent 25%,#051c364d 64%,#feb7fa12),var(--tone);--hair:1px solid #ffffffdc;--curve:20px;--space:clamp(12px,2vw,24px);--tap:44px;--speed:180ms;--reading:1.62;--small:13px;--alert:#893348;--hue:inset 0 2px 2px #fff9,inset 1px -2px 3px #bbfff866,inset -1px 0 #e7c3f5a6,0 4px 11px #11485c20}
+:root{--aqua:#146c79;--emerald:#126450;--champagne:#82582f;--rose:#95425e;--violet:#584480;--tone:var(--aqua);--pearl:radial-gradient(ellipse at 92% 12%,#ffe7f44f,transparent 38%),linear-gradient(126deg,#fffffff0,#ecfbfbe6 54%,#eeeaffef 79%,#fffef4ed);--cut:radial-gradient(30% 19% at 31% 0%,#fff7,transparent),radial-gradient(48% 78% at 105% 82%,#ebc8ff30,transparent),radial-gradient(86% 42% at 48% -9%,#fff9,transparent 92%),radial-gradient(74% 41% at 64% 112%,#82fafa91,transparent 90%),linear-gradient(120deg,#e5dbff26,transparent 25%,#051c364d 64%,#feb7fa12),var(--tone);--hair:1px solid #ffffffdc;--curve:20px;--space:clamp(12px,2vw,24px);--tap:44px;--speed:180ms;--reading:1.62;--small:13px;--alert:#893348;--hue:inset 0 2px 2px #fff9,inset 1px -2px 3px #bbfff866,inset -1px 0 #e7c3f5a6,0 4px 11px #11485c20}
 #app :is(.site-nav a,.jewel-action,.button,.trip-tabs button,.rank-tabs button,.heart,.media-heart,.jc button){text-shadow:none;filter:none;transform:none;transition:background-color var(--speed),box-shadow var(--speed),border-color var(--speed)}
 #app :is(button,a,input,select,summary,textarea):focus-visible,.jc :focus-visible{outline:2px solid #155e72;outline-offset:2px}
 #app :is(.site-nav a[aria-current],.trip-tabs [aria-selected=true],.wf-tags [aria-pressed=true],.live-atlas [data-mode][aria-pressed=true]){border-color:#518692;box-shadow:inset 0 2px 2px #ffffffe8,0 1px 4px #05484e20;background:var(--jewel-primary);color:#123d50}
@@ -720,3 +720,110 @@ body .site-header .site-nav .boutique-nav[aria-current=page]{border-color:#9372a
 .journey .jc-line{overflow-wrap:anywhere}
 .journey .jc-line>*{min-width:0;max-width:100%}
 @media(max-width:730px){#app .board-grid,.collection-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.trip-cards{grid-template-columns:1fr}.trip-cover .collage{aspect-ratio:2.5}.collection-tiles article>a{font-size:14px}}
+
+/* Atelier surfaces. The gloss stays at the edges of controls. */
+:root{
+ --atelier-glass:radial-gradient(110% 64% at 22% 0%,#ffffffd4,transparent 65%),linear-gradient(119deg,#edffffce,#dff5f7cb 56%,#f2e7f9dc 91%,#ecfffae8);
+ --aqua-stone:radial-gradient(ellipse at 31% 19%,white,transparent 20%),radial-gradient(ellipse at 62% 98%,#80fffa,transparent 51%),linear-gradient(135deg,#62dfed,#035568 49%,#07375a 72%,#94dde3);
+ --emerald-stone:radial-gradient(ellipse at 34% 20%,#fff,transparent 22%),radial-gradient(ellipse at 35% 89%,#70facc,transparent 37%),linear-gradient(66deg,#09876c,#023c38 51%,#48c597);
+ --champagne-stone:radial-gradient(ellipse at 31% 19%,#fffce0,transparent 25%),radial-gradient(ellipse at 75% 87%,#ffe599,transparent 43%),linear-gradient(127deg,#ffe7be,#85511b 50%,#b38748 63%,#ffedd4);
+ --rose-stone:radial-gradient(ellipse at 41% 20%,white,transparent 23%),radial-gradient(at 27% 86%,#fff0fa,transparent 37%),linear-gradient(155deg,#f1bed2,#923958 51%,#e08aaa 82%,#ffdfff);
+ --violet-stone:radial-gradient(ellipse at 38% 18%,#fff,transparent 19%),radial-gradient(ellipse at 60% 102%,#edbefd,transparent 51%),linear-gradient(52deg,#978fef,#4c2778 42%,#8866b5 65%,#d3d6ff);
+}
+.atelier-icon{width:21px!important;height:21px!important;flex:none;display:inline-block;vertical-align:middle;pointer-events:none}
+#app :is(.jc,.feature-form,.bp-form) :is(input,textarea,select):focus-visible,#jewel-desk :focus-visible{outline:2px solid #126578;outline-offset:3px}
+#app :is(.jc-panel,.bp-form,.feature-form.glass,.guide-paper,.review-paper){background:var(--pearl)}
+#app .jc :is(button,.jc-btn):where(:not(.precious,.board-cover,.trip-cover,.wallet-open,[aria-pressed=true],:disabled)){background:var(--atelier-glass)}
+#app .jc .jc-tile :is(button,.jc-btn).precious{background:var(--cut)}
+#app .jc :is(button,.jc-btn):where([data-op=delete],[data-op^="remove:"]){color:#923654}
+#app :is(.drop-card,.wf-grid article){box-shadow:inset 0 1px white,0 6px 19px #12506117;border-radius:19px}
+#app .wf-grid{gap:clamp(12px,1.4vw,19px)}
+#app .jc-banner .real-ticket{width:clamp(116px,18vw,168px);border-radius:11px;transform:rotate(-4deg);box-shadow:0 8px 18px #08435b28}
+.atelier-end,.atelier-art{margin:26px auto;text-align:center}
+.atelier-end{display:flex;justify-content:center;flex-wrap:wrap;gap:10px}
+#app .dream-link,.dream-link{display:inline-flex;align-items:center;gap:7px;min-height:44px;text-decoration:underline;text-underline-offset:4px;font-size:15px;color:#124856;overflow-wrap:anywhere}
+#app #world-feed .dream-link{margin:0 0 14px;background:var(--atelier-glass);padding:7px 16px;border-radius:40px;border:var(--hair);text-decoration:none}
+#jewel-desk{color:#123e4e;width:min(646px,94vw);max-width:none;max-height:82dvh;padding:clamp(17px,3vw,32px);background:var(--pearl),#f2fafb;border:1px solid white;border-radius:25px;overscroll-behavior:contain;box-shadow:0 20px 76px #0c324037}
+#jewel-desk::backdrop{background:#06253670}
+#jewel-desk h2{font:500 clamp(26px,4vw,40px)/1.12 var(--serif);margin:8px 0 16px}
+#jewel-desk .desk-x{float:right;border:1px solid #b8dcdf;background:var(--atelier-glass);color:inherit;width:44px;height:44px;padding:0;border-radius:50%;font-size:23px}
+#jewel-desk input{width:100%;display:block;font:16px var(--sans);padding:13px 17px;border:1px solid #94bdc0;border-radius:17px;background:#fff;color:inherit;margin:7px 0 14px}
+#desk-list h3{font:600 14px var(--sans);letter-spacing:.06em;color:#2a6171;margin:16px 0 5px}
+#desk-list a{display:flex;align-items:center;gap:12px;min-height:48px;text-decoration:none;padding:9px 8px;border-bottom:1px solid #4e7f901d;color:#123e51;overflow-wrap:anywhere;line-height:1.5}
+#desk-list small{margin-left:auto;text-align:right;font-size:13px;color:#345969}
+#desk-list a:is(:hover,:focus-visible){background:#d9f6f7;border-radius:10px}
+#dream,#lounge,.atelier-art,#bp-form,#bp-shelf,#trip-panel{scroll-margin-top:15px}
+#dream>summary,.atelier-art>summary{font:500 clamp(16px,2vw,21px)/1.45 var(--serif);background:var(--atelier-glass)}
+#dream h2{text-align:center;margin:28px 0;font-size:clamp(22px,3vw,35px)}
+.gem-grid,.dream-cards,.prep-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:16px 0}
+#app .gem-grid button[data-feeling]{border-radius:20px;display:grid;position:relative;text-align:center;justify-items:center;color:#123c50;background:var(--atelier-glass);padding:18px 7px;gap:3px;align-content:start}
+#app .gem-grid button[aria-pressed=true]{outline:2px solid #196379;outline-offset:2px}
+#app .gem-grid button[aria-pressed=true]:before{position:absolute;top:7px;right:12px}
+.gem-grid strong{font:600 23px var(--serif)}
+.gem-grid small{font-size:14px}
+.cab{display:grid;place-items:center;width:53px;height:53px;border-radius:50%;background:var(--aqua-stone);color:white;box-shadow:inset 0 0 4px white,inset 0 -2px 4px #ffebff91,0 0 0 2px #ffffffcc,0 4px 10px #17355630;margin-bottom:7px}
+.cab.emerald{background:var(--emerald-stone)}.cab.champagne{background:var(--champagne-stone)}.cab.rose-quartz{background:var(--rose-stone)}.cab.amethyst{background:var(--violet-stone)}
+.cab.pearl{background:radial-gradient(ellipse at 34% 20%,white,transparent 38%),linear-gradient(127deg,#b4e6ea,#fff9ed 45%,#bab3dc,#f4f9ff);color:#24485d}
+#dream-result{scroll-margin-top:80px}
+.dream-cards article{background:var(--pearl);border:1px solid #cde8eb;border-radius:19px;overflow:hidden;padding:0 14px 12px}
+.dream-cards img.country-photo{width:calc(100% + 28px);max-width:none;height:auto;aspect-ratio:1.48;object-fit:cover;margin:0 -14px}
+#dream .dream-cards h3{margin:7px 0;font-size:24px}
+#dream .dream-cards a{color:inherit}
+.dream-cards .dream-link{margin-right:8px}
+#app .dream-cards .jc-line :is(a,button){padding-inline:9px}
+#site-nav .atelier-icon{display:none}
+#site-nav.open .atelier-icon{display:inline-block;margin-inline-end:9px}
+#app #dream [data-save][aria-pressed=true]{background:var(--aqua);color:white}
+#dream [data-save][aria-pressed=true] use{color:white}
+#lounge h2,#lounge .lounge-title>*{min-width:0;overflow-wrap:anywhere}
+#jewel-desk :is(small,span){overflow-wrap:anywhere}
+#app .jc :is(input,textarea,select)[aria-invalid=true]{border-color:var(--alert)}
+#app .jc :is(input,textarea,select){scroll-margin-block:calc(var(--nav-height,60px) + 20px)}
+#app #dream-result,#app :is(#constellation,#postcard,#lounge,#bp-shelf,.travel-stamps){scroll-margin-top:calc(var(--nav-height,60px) + 12px)}
+#lounge{margin:18px 0 30px;border-block:1px solid #8abecc63;padding-block:12px}
+.lounge-title,#lounge article{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:12px}
+.lounge-title label{max-width:48%}
+#lounge article{background:var(--atelier-glass);border:1px solid white;border-radius:20px;overflow:hidden;justify-content:start}
+#lounge article>img{width:36%;height:210px;object-fit:cover}
+#lounge article>div{padding:16px;min-width:0}
+#lounge h2{margin-block:7px}
+#app #lounge .prep-grid :is(a,button){border-radius:17px;padding:12px 14px;text-align:left;display:flex;flex-flow:column;align-items:start;justify-content:center;position:relative;min-width:0;overflow-wrap:anywhere;gap:5px;min-height:106px;font-size:14px;color:#143d50;text-decoration:none;border:1px solid #99bdc590;background:var(--atelier-glass)}
+#lounge .wallet-thumb{position:absolute;width:55px;right:10px;top:8px}
+#lounge .wallet-thumb+strong{max-width:calc(100% - 59px)}
+.art-layout{display:grid;grid-template-columns:minmax(0,1.26fr) minmax(0,1fr);gap:24px;text-align:left;align-items:start;margin-top:18px}
+.art-layout canvas{width:auto;height:auto;max-width:100%;max-height:73vh;margin:0 auto 12px;display:block;box-shadow:0 10px 28px #0c405e22;border-radius:8px}
+.art-layout .proof,.art-layout>canvas{position:sticky;top:calc(var(--nav-height) + 12px)}
+#app .art-layout input[type=range]{padding:0;accent-color:var(--aqua)}
+#app .art-layout :is(label,details){margin-block:12px}
+.art-layout form,.art-layout>div,.art-layout input{min-width:0;max-width:100%}
+.art-layout .proof .jc-line{justify-content:center}
+#jewel-pulse{display:grid;place-items:center;position:fixed;left:calc(50% - 22px);top:22%;width:44px;height:44px;pointer-events:none;z-index:200;background:var(--aqua-stone);color:white;border-radius:50%;animation:jewel-in .46s ease both}
+#jewel-pulse.stamp{background:var(--violet-stone);animation-name:jewel-stamp}
+@keyframes jewel-in{0%{opacity:0;transform:scale(.55)}35%{opacity:1;transform:translateY(-14px)}100%{opacity:0;transform:translate(10px,-30px) scale(.4)}}
+@keyframes jewel-stamp{0%{opacity:0;transform:rotate(-12deg) scale(1.7)}50%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(.94)}}
+@media(prefers-reduced-motion:no-preference){
+ #jewel-desk[open]{animation:atelier-open .22s ease-out}
+ .gem-grid [aria-pressed=true] .cab{animation:stamp-in-place .4s ease}
+ @keyframes atelier-open{from{opacity:.15;transform:translateY(9px)}}
+ @keyframes stamp-in-place{45%{transform:scale(1.12);box-shadow:0 0 19px #91d9dc}}
+}
+@media(max-width:740px){
+ .gem-grid,.prep-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .dream-cards,.art-layout{grid-template-columns:minmax(0,1fr)}
+ .art-layout .proof,.art-layout>canvas{position:static}
+ .art-layout canvas{max-height:53vh}
+ #lounge article,.lounge-title{display:block}
+ .lounge-title label{max-width:100%}
+ #lounge article>img{width:100%;height:142px}
+ #app #lounge .prep-grid :is(a,button){padding:10px}
+ #lounge .wallet-thumb{position:static;margin:0 auto}
+ #lounge .wallet-thumb+strong{max-width:100%}
+ #jewel-desk{margin:4dvh auto;max-height:88dvh}
+ #desk-list small{font-size:12px;max-width:40%}
+ #app .jc-banner:has(.real-ticket){display:grid;grid-template-columns:36% 1fr;gap:16px}
+ #app .jc-banner .real-ticket{width:100%}
+ #app .jc-banner .real-ticket+div{min-width:0}
+}
+#atelier-print{display:none}
+@media print{body:has(#atelier-print)>:not(#atelier-print){display:none!important}body #atelier-print{display:block!important;max-width:100%;max-height:95vh;width:auto;height:auto;margin:auto}}
+

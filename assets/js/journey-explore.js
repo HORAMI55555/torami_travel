@@ -30,12 +30,83 @@ window.JewelExplore=({all,by,photo,esc,F,href,track,root,page,Q,drops,notice,fil
  if(!sim)f.elements.air.value='mild';
  f.onsubmit=e=>{e.preventDefault();run()};
  p.querySelectorAll('[data-days]').forEach(b=>b.onclick=()=>{f.elements.days.value=b.dataset.days;f.requestSubmit()});
+ // Use the same currency, safety and climate definitions in both views.
+ function estimate(d,cur,month,days,people=1){
+  const x=local(d)?M.budgetAmount(d.budget,cur):null,a=month-1;
+  return {d,x,temp:d.climate?.temp?.[a],rain:d.climate?.rain?.[a],total:x>0?x*days*people:null}
+ }
+ if(!sim){
+  const feelings=[
+   ['Escape','日常から離れたい','Get away from it all','plane',['beach','nature','resort'], 'aquamarine'],
+   ['Wonder','未知の世界に出会いたい','Find a new perspective','stars',['views','history','design'],'amethyst'],
+   ['Indulge','自分にご褒美を','Treat myself','bell',['luxury','resort'],'champagne'],
+   ['Freedom','自由に冒険したい','Roam freely','explore',['city','nature','views'],'emerald'],
+   ['Romance','心ときめく風景へ','Fall for a place','heart',['romance','city','views'],'rose-quartz'],
+   ['Serenity','心を休ませたい','Slow down','dream',['nature','resort','beach'],'pearl']
+  ];
+  const tags={city:['街歩き','City walks'],history:['歴史','History'],design:['デザイン','Design'],romance:['ロマンス','Romance'],views:['絶景','Scenery'],beach:['海辺','Beaches'],nature:['自然','Nature'],resort:['リゾート','Resorts'],luxury:['ご褒美旅','Luxury']};
+  const box=document.createElement('details'),icon=window.jewelIcon;
+  box.className='jc jc-panel';box.id='dream';box.dataset.noTranslate='';
+  box.innerHTML=`<summary>${icon('dream')} The Dream Atelier · ${t('気分で探す','Explore by feeling')}</summary>
+   <h2>${t('次の旅で、どんな気持ちになりたい？','How do you want to feel?')}</h2>
+   <div class="gem-grid">${feelings.map(([name,j,e,k,,c],i)=>`<button data-feeling="${i}" aria-pressed="false"><i class="cab ${c}">${icon(k)}</i><strong>${name}</strong><small>${t(j,e)}</small></button>`).join('')}</div>
+   <form><details><summary>${t('月・日数・予算で絞る（任意）','Refine by month, days or budget')}</summary><div class="jc-grid">
+    ${picker('month','旅行月','Month',[any,...months])}
+    <label>${t('日数','Days')}<input type="number" min="1" max="365" name="days" placeholder="1"></label>
+    <label>${t('現地予算の上限・1人','Local budget per person')}<input type="number" name="budget" min="1" step="any"></label>
+    ${picker('cur','通貨','Currency',M.currencies.map(c=>[c,c]))}
+   </div><label><input type="checkbox" name="exclude"> ${t('自分が訪問した国を除く','Skip countries I’ve visited')}</label>
+   <small>${t('日数が空なら1日分。月指定時は代表地点の月平均気温がある国から選びます。','Without a duration, prices are per day. A month limits results to destinations with recorded mean temperatures.')}</small></details></form>
+   <div id="dream-result"></div><div class="jc-line"><button hidden id="dream-more">${t('次の候補','See more places')}</button><button id="dream-match">Travel Match →</button></div>`;
+  p.before(box);
+  const form=box.querySelector('form'),result=$('#dream-result'),more=$('#dream-more');
+  let selected=-1,offset=0;
+  function draw(){
+   if(selected<0)return;
+   if(!form.checkValidity()){form.querySelector('details').open=true;form.reportValidity();result.replaceChildren();more.hidden=true;return}
+   const v=Object.fromEntries(new FormData(form)),[, , , ,keys,color]=feelings[selected];
+   const visited=new Set(read('torami-my-trip',{})?.visited||[]),days=+v.days||1,likes=new Set(read('torami-saved'));
+   const data=all.filter(d=>safe(d)&&(!v.exclude||!visited.has(d.id))).map(d=>{
+    const hits=keys.filter(k=>d.tags.includes(k));
+    return {...estimate(d,v.cur,+v.month,days),hits,weight:hits.reduce((a,k)=>a+[4,2,1][keys.indexOf(k)],0)}
+   }).filter(o=>o.weight&&(!v.month||Number.isFinite(o.temp))&&(!v.budget||o.total>0&&o.total<=+v.budget))
+    .sort((a,b)=>b.weight-a.weight||a.d.id.localeCompare(b.d.id));
+   if(offset>=data.length)offset=0;
+   more.hidden=data.length<=3;more.textContent=offset+3>=data.length?t('最初に戻る','Start again'):t('次の候補','See more places');
+   result.innerHTML=`<p role="status">${feelings[selected][0]} · ${data.length?t('旅先のタグから選んだ候補','Selected by travel tags'):t('該当する旅先がありません。条件を緩めてみてください。','No matches. Try relaxing a filter.')}</p>
+    <div class="dream-cards">${data.slice(offset,offset+3).map(({d,hits,total,temp})=>{
+     const url='my-trip.html?lang='+t('ja','en')+'&amp;place='+encodeURIComponent(d.id);
+     return `<article><a href="${esc(href(d))}">${photo(d)}<h3>${esc(name(d))} ↗</h3></a>
+      <p>${t('旅のテーマに一致','A match for')} · ${hits.map(k=>t(...tags[k])).join(' / ')}</p>
+      ${v.month?`<small>${months[v.month-1][en?2:1]} · ${temp}°C</small>`:''}
+      ${total?`<p>≈ ${Math.round(total).toLocaleString()} ${v.cur} / ${days}${t('日',days===1?' day':' days')}</p>`:''}
+      <small>${t('渡航情報の記録','Advisory record')} · ${esc(d.safety.updatedAt||'—')}</small>
+      <div class="jc-line"><button data-save="${d.id}" aria-pressed="${likes.has(d.id)}">${icon('heart')} ${likes.has(d.id)?t('保存済み','Saved'):t('保存','Save')}</button>
+      <a class="jc-btn" href="${url}#saved">${icon('board')} Board</a></div>
+      <a class="dream-link" href="${url}${color==='pearl'?'':'&amp;theme='+color}#boarding-pass">Dream Ticket ↗</a>
+      <a class="dream-link" href="${url}#planner">${t('旅行計画へ','Plan this trip')} →</a></article>`
+    }).join('')}</div><small>${info} ${official} · ${t('危険情報なし・レベル2以上を除外','Missing advisories and levels 2+ excluded')}</small>`;
+   history.replaceState({...history.state,dream:{selected,offset,v}},'');return true
+  }
+  function choose(i){
+   selected=i;box.querySelectorAll('[data-feeling]').forEach((b,n)=>b.setAttribute('aria-pressed',i===n));return draw()
+  }
+  box.querySelectorAll('[data-feeling]').forEach((b,i)=>b.onclick=()=>{offset=0;if(choose(i)){track('dream_atelier_use');if(innerWidth<720)result.scrollIntoView({block:'nearest'})}});
+  form.onchange=()=>{offset=0;draw()};form.onsubmit=e=>{e.preventDefault();draw()};
+  more.onclick=()=>{offset+=3;draw();result.scrollIntoView()};
+  $('#dream-match').onclick=()=>{for(const key of ['month','days','budget','cur'])if(form.elements[key].value)f.elements[key].value=form.elements[key].value;p.open=true;p.scrollIntoView()};
+  function route(){
+   if(location.hash==='#dream'){box.open=true;requestAnimationFrame(()=>box.scrollIntoView())}
+   if(location.hash==='#match'){p.open=true;p.scrollIntoView()}
+  }
+  const prev=history.state?.dream;
+  if(feelings[prev?.selected]){for(const [key,value] of Object.entries(prev.v)){if(key==='exclude')form.elements.exclude.checked=true;else if(form.elements[key])form.elements[key].value=value}offset=prev.offset;box.open=true;choose(prev.selected)}
+  addEventListener('hashchange',route);route()
+ }
+
  function run(){
   const v=Object.fromEntries(new FormData(f)),a=+v.month-1;
-  const sample=all.filter(local),data=sample.filter(d=>sim||safe(d)).map(d=>{
-   const x=M.budgetAmount(d.budget,v.cur),temp=d.climate?.temp?.[a],rain=d.climate?.rain?.[a];
-   return {d,temp,rain,x,total:x*v.people*v.days}
-  }).filter(({d,x,temp,total})=>x>0&&(!v.view||d.tags.includes(v.view))&&(!v.style||(v.style==='solo'?d.ratings.solo===5:d.tags.includes(v.style)))&&(!v.budget||total<=+v.budget)&&(!v.air||Number.isFinite(temp)&&(v.air==='warm'?temp>=20:v.air==='cool'?temp<20:temp>=15&&temp<=25))).sort((a,b)=>a.total-b.total);
+  const sample=all.filter(local),data=sample.filter(d=>sim||safe(d)).map(d=>estimate(d,v.cur,v.month,v.days,v.people)).filter(({d,x,temp,total})=>x>0&&(!v.view||d.tags.includes(v.view))&&(!v.style||(v.style==='solo'?d.ratings.solo===5:d.tags.includes(v.style)))&&(!v.budget||total<=+v.budget)&&(!v.air||Number.isFinite(temp)&&(v.air==='warm'?temp>=20:v.air==='cool'?temp<20:temp>=15&&temp<=25))).sort((a,b)=>a.total-b.total);
   const amount=x=>Math.round(x).toLocaleString()+' '+v.cur;
   const sources=sample.map(d=>d.budget.updatedAt).sort();
   const row=({d,x,total,temp,rain})=>`<article class="jc-tile"><a href="${href(d)}">${esc(name(d))}</a><h4>≈ ${amount(total)}</h4>${amount(x)} × ${v.days} ${t('日',+v.days===1?'day':'days')} × ${v.people} ${t('人',+v.people===1?'person':'people')}<br>${t('1人分','Per person')} ≈ ${amount(x*v.days)}${v.budget?' · '+Math.floor(v.budget/x/v.people)+t('日まで',' days max'):''}<br><small>${esc(d.climate?.place)} · ${v.month}${t('月','')} · ${temp??'—'} °C / ${rain??'—'} mm<br><a href="${esc(d.budget.source)}" target="_blank" rel="noopener">Budget Your Trip</a> · ${d.budget.updatedAt}</small>

@@ -36,6 +36,7 @@ function setPassportStatus(id,status){
   if(['remove','wanted','unwant'].includes(status))state.wanted=oldWanted.filter(x=>x!==id);
   if(status==='visited'||status==='wanted')state[status].push(id);
   if(!save()){state.visited=oldVisited;state.wanted=oldWanted;return false}
+  if(status==='visited'&&!oldVisited.includes(id))window.jewelPulse?.('stamp')
   return true;
 }
 if(!SSR)window.addEventListener('storage',event=>{
@@ -86,6 +87,7 @@ function toggleMedia(key,id){
  const previous=Array.isArray(state[key])?state[key]:[];
  state[key]=previous.includes(id)?previous.filter(x=>x!==id):[...previous,id];
  if(!save()){state[key]=previous;return false}
+ if(!previous.includes(id))window.jewelPulse?.('save',document.activeElement)
  return true;
 }
 function mediaHeart(attribute,id,on,label){
@@ -110,7 +112,7 @@ function diaryCityOptions(){
 }
 function crystalDiary(){
  const countries=[...new Set(albums().map(a=>a.countryId))].map(by);
- return `${collectionHero('diary','Travel Diary')}<section class="collection-page diary-page album-gallery-page"><form class="album-filters" id="album-search" role="search"><label><span class="sr-only">${t('国・都市・スポットで検索','Search countries, cities or places')}</span><input type="search" name="q" value="${esc(diaryText)}" placeholder="${t('街やスポットを検索…','Find a city or a spot…')}"></label><select name="country" aria-label="${t('国','Country')}"><option value="">${t('すべての国','All countries')}</option>${countries.map(d=>`<option value="${esc(d.id)}" ${diaryCountry===d.id?'selected':''}>${esc(name(d))}</option>`).join('')}</select><select name="city" aria-label="${t('都市','City')}">${diaryCityOptions()}</select></form><div id="collection-diary-results">${diaryGrid()}</div></section>`;
+ return `${collectionHero('diary','Travel Diary')}<section class="collection-page diary-page album-gallery-page"><a class="dream-link" href="my-trip.html?lang=${t("ja","en")}#postcard">Jewel Postcard · ${t('写真で思い出を贈る','Create a keepsake')} →</a><form class="album-filters" id="album-search"  role="search"><label><span class="sr-only">${t('国・都市・スポットで検索','Search countries, cities or places')}</span><input type="search" name="q" value="${esc(diaryText)}" placeholder="${t('街やスポットを検索…','Find a city or a spot…')}"></label><select name="country" aria-label="${t('国','Country')}"><option value="">${t('すべての国','All countries')}</option>${countries.map(d=>`<option value="${esc(d.id)}" ${diaryCountry===d.id?'selected':''}>${esc(name(d))}</option>`).join('')}</select><select name="city" aria-label="${t('都市','City')}">${diaryCityOptions()}</select></form><div id="collection-diary-results">${diaryGrid()}</div></section>`;
 }
 function bindCrystalDiary(){
  if(diaryQuery.get('view')==='favorites'){goToSaved();return}
@@ -356,7 +358,7 @@ function bindRank(){
  window.addEventListener('storage',e=>{if(!e.key||e.key==='torami-my-trip'||e.key==='torami-saved'){refreshPassport();draw()}});
 }
 
-function mytrip(){return `${collectionHero('trip','My Trip')}<section class="collection-page trip-page"><nav class="glass-ribbon trip-tabs" role="tablist">${[[4,'♢','My Map','わたしの地図'],[2,'♡','Saved','保存したもの'],[3,'▦','Planner','旅の計画'],[5,'✧','Boarding Pass','搭乗券']].map(([n,i,en,ja])=>`<button role="tab" data-trip-tab="${n}" aria-selected="${n===tripTab}"><i>${i}</i><span>${lang==='en'?en:ja}${lang==='ja'?`<small>${en}</small>`:''}</span></button>`).join('')}</nav><div id="trip-panel">${tripTab===4?myMap():''}</div><p class="storage-note">${t('このブラウザに保存されます。端末の変更にはバックアップをご利用ください。','Saved in this browser. Export a backup to switch devices.')}</p><div class="backup-bar glass"><button class="button soft" id="backup-download">${t('バックアップを保存','Export backup')}</button><label class="button soft">${t('バックアップを復元','Import backup')}<input type="file" id="backup-import" accept="application/json" class="sr-only"></label><p id="backup-status" role="status"></p></div></section>`}
+function mytrip(){return `${collectionHero('trip','My Trip')}<section class="collection-page trip-page"><nav class="glass-ribbon trip-tabs" role="tablist">${[[4,'♢','My Map','わたしの地図'],[2,'♡','Saved','保存したもの'],[3,'▦','Planner','旅の計画'],[5,'✧','Boarding Pass','搭乗券']].map(([n,i,en,ja])=>`<button role="tab" data-trip-tab="${n}" aria-selected="${n===tripTab}"><i>${window.jewelIcon?.(({4:'map',2:'board',3:'calendar',5:'ticket'})[n])||i}</i><span>${lang==='en'?en:ja}${lang==='ja'?`<small>${en}</small>`:''}</span></button>`).join('')}</nav><div id="trip-panel">${tripTab===4?myMap():''}</div><p class="storage-note">${t('このブラウザに保存されます。端末の変更にはバックアップをご利用ください。','Saved in this browser. Export a backup to switch devices.')}</p><div class="backup-bar glass"><button class="button soft" id="backup-download">${t('バックアップを保存','Export backup')}</button><label class="button soft">${t('バックアップを復元','Import backup')}<input type="file" id="backup-import" accept="application/json" class="sr-only"></label><p id="backup-status" role="status"></p></div></section>`}
 const editNames={food:t('食を楽しむ旅','For the food'),value:t('コスパで選ぶ旅','For the value'),scenery:t('景色に出会う旅','For the scenery'),season:t('季節の旅先','Seasonal edit')};
 function validEdit(id){if(typeof id!=='string')return false;const [key,country,...extra]=id.split('/');return (Object.hasOwn(editNames,key)||key.startsWith('drop-')&&drops.has(key.slice(5)))&&!!by(country)&&!extra.length}
 function editButton(key,id){
@@ -417,7 +419,7 @@ if(!SSR&&location.pathname.endsWith('my-trip.html'))try{
 }catch{}
 function tripURL(hash,consume=false){
  const url=new URL(location.href);url.hash=hash;
- if(consume)for(const key of ['plan','ticket','item','pass','place','board'])url.searchParams.delete(key);
+ if(consume)for(const key of ['plan','ticket','item','pass','place','board','art','theme','edition'])url.searchParams.delete(key);
  history.replaceState({...history.state,toramiTrip:activeTrip},'',url);
 }
 function planner(){const p=state.trips.find(x=>x.id===activeTrip);return `<div class="feature-form glass"><button class="button" id="trip-new">${t('新しい旅行','New trip')}</button></div>${p?`<form id="planner-form" class="glass planner-form"><div class="feature-form"><label>${t('旅行名','Trip name')}<input name="title" required value="${esc(p.title)}" maxlength="100"></label><label>${t('旅行先','Destination')}<select name="country">${options(p.country)}</select></label><label>${t('出発日','Departure')}<input type="date" name="start" value="${esc(p.start)}"></label><label>${t('帰国日','Return')}<input type="date" name="end" value="${esc(p.end)}"></label></div><details id="free-days"><summary>${t('日ごとの自由メモ','Daily notes')}</summary><div id="itinerary-rows">${(p.days||[]).map((d,i)=>`<div class="itinerary-row"><input type="date" data-day-date="${i}" value="${esc(d.date)}" aria-label="${t('日付','Date')}"><textarea data-day-note="${i}" aria-label="${t('予定','Plan')}" maxlength="3000">${esc(d.note)}</textarea><button type="button" data-day-remove="${i}">×</button></div>`).join('')}</div><button type="button" class="text-button" id="day-add">＋ ${t('メモを追加','Add notes')}</button></details><details id="plan-money"><summary>${t('予算（日本円・旅行全体）','Budget · JPY for the whole trip')}</summary><div class="budget-inputs">${costs.map(([k,j,e])=>`<label>${t(j,e)}<input type="number" name="cost-${k}" min="0" max="100000000" value="${Number(p.costs?.[k])||0}"></label>`).join('')}</div><output id="trip-total"></output><div id="budget-chart"></div></details><details id="plan-pack"><summary>${t('持ち物','Packing list')}</summary><div id="packing-list">${(p.packing||[]).map((x,i)=>`<label class="packing-item"><input type="checkbox" data-pack-check="${i}" ${x.done?'checked':''}><input data-pack-text="${i}" value="${esc(x.text)}" maxlength="200" aria-label="${t('持ち物','Packing item')}"><button type="button" data-pack-remove="${i}">×</button></label>`).join('')}</div><button type="button" class="text-button" id="pack-add">＋ ${t('持ち物を追加','Add an item')}</button></details><div class="feature-actions"><button class="button">${t('旅行計画を保存','Save plan')}</button><button type="button" class="button soft" id="trip-print">${t('印刷・PDF保存','Print / save PDF')}</button><button type="button" class="text-button" id="trip-delete">${t('この旅行を削除','Delete trip')}</button></div><p id="planner-status" role="status"></p></form>`:missing('新しい旅の計画を。','Start planning something lovely.')}`}
@@ -447,7 +449,7 @@ function download(blob,filename){const u=URL.createObjectURL(blob),a=document.cr
 function exportFormat(){return `<label class="od-export">${t('画像サイズ','Image format')}<select data-export-size><option value="1350">${t('投稿','Post')} · 4:5</option><option value="1920">${t('ストーリーズ','Stories')} · 9:16</option></select></label>`}
 async function resultImage(title,subtitle,height=1350){const canvas=document.createElement('canvas');canvas.width=1080;canvas.height=height;const x=canvas.getContext('2d'),g=x.createLinearGradient(0,0,1080,1350);g.addColorStop(0,'#a8e0df');g.addColorStop(1,'#edf9f3');x.fillStyle=g;x.fillRect(0,0,1080,height);x.strokeStyle='white';x.lineWidth=4;x.strokeRect(40,40,1000,height-80);x.translate(0,(height-1350)/2);const logo=new Image();logo.src='assets/torami-crystal/icons/favicon-512.png';await logo.decode();x.drawImage(logo,455,180,170,170);x.textAlign='center';x.fillStyle='#245562';x.font='44px Georgia';x.fillText('TORAMI TRAVEL',540,420);let size=70;do{x.font=size+'px Georgia';size-=2}while(x.measureText(title).width>950);x.fillText(title,540,620);x.font='36px sans-serif';const parts=Array.from(subtitle);let line='',y=720;for(const c of parts){if(x.measureText(line+c).width>880){x.fillText(line,540,y);y+=55;line=''}line+=c}x.fillText(line,540,y);x.font='30px Georgia';x.fillText('The World is Yours.',540,1150);x.font='23px sans-serif';x.fillText('horami55555.github.io/torami_travel/',540,1215);const b=await new Promise(r=>canvas.toBlob(r,'image/png'));if(b)download(b,'torami-result.png')}
 async function featureShare(){track('share_click');try{if(navigator.share){await navigator.share({title:'TORAMI TRAVEL',url:location.href});track('result_share_success',lang)}else{await navigator.clipboard.writeText(location.href);alert(t('リンクをコピーしました。','Link copied.'))}}catch(e){if(e.name!=='AbortError')openDialog(`<input value="${esc(location.href)}" readonly aria-label="URL">`)}}
-const tripFromHash=()=>({'#boarding-pass':5,'#planner':3,'#bucket':3,'#favorites':2,'#saved':2})[location.hash]??4;
+const tripFromHash=()=>({'#wallet':5,'#postcard':2,'#lounge':3,'#boarding-pass':5,'#planner':3,'#bucket':3,'#favorites':2,'#saved':2})[location.hash]??4;
 let tripTab=tripFromHash(),wishesOpen=location.hash==='#bucket';
 function showTrip(){
  if(pendingTrip&&(tripTab!==3||activeTrip!==pendingTrip||!history.state?.creating)){
@@ -457,15 +459,36 @@ function showTrip(){
   if(history.state?.creating)history.replaceState({...history.state,creating:false,toramiTripView:null},'',location.href)
  }
  const panel=document.getElementById('trip-panel');if(!panel)return;
- panel.innerHTML=tripTab===5?'':tripTab===4?myMap():tripTab===2?savedCollection():planner()+`<details class="crystal-panel planner-wishes" ${wishesOpen?'open':''}><summary>${t('やってみたいこと','Things to do')} · ${state.bucket.length}</summary>${bucket()}</details>`;
+ panel.dispatchEvent(new Event('redraw'));panel.innerHTML=tripTab===5?'':tripTab===4?myMap():tripTab===2?savedCollection():planner()+`<details class="crystal-panel planner-wishes" ${wishesOpen?'open':''}><summary>${t('やってみたいこと','Things to do')} · ${state.bucket.length}</summary>${bucket()}</details>`;
  document.querySelectorAll('[data-trip-tab]').forEach(b=>b.setAttribute('aria-selected',String(Number(b.dataset.tripTab)===tripTab)));
+ document.querySelectorAll('[data-trip-tab] i').forEach(i=>i.innerHTML=window.jewelIcon(({4:'map',2:'board',3:'calendar',5:'ticket'})[i.parentElement.dataset.tripTab]));
  bindTripPanel();
  if(corrupt){panel.insertAdjacentHTML('afterbegin','<p role="alert">'+t('保存データを読み込めません。書き込みを停止しました。','Cannot read saved trips. Writes disabled.')+'</p>');return}
  panel.dataset.plan=activeTrip; if(!SSR)history.replaceState({...history.state,toramiTrip:activeTrip},'',location.href);
- if(tripTab!==5)window.JourneyStudio?.({t,esc,all,by,href,state,save,track,fav,drops,dropUrl,cities:registeredCities(),refresh:showTrip,activeTrip,tab:tripTab,selectTrip:id=>{activeTrip=id;history.replaceState({...history.state,toramiTripView:id,creating:false},'',location.href);tripTab=3;tripURL('#planner',true);showTrip()}});
+ if(location.hash==='#lounge')history.replaceState({...history.state,toramiTripView:null},'',location.href);
+ if(tripTab!==5)window.JourneyStudio?.({t,esc,all,by,href,state,save,track,fav,drops,dropUrl,cities:registeredCities(),refresh:showTrip,activeTrip,tab:tripTab,selectTrip:id=>{activeTrip=id;history.replaceState({...history.state,toramiTripView:id,lastLounge:id,creating:false},'',location.href);tripTab=3;tripURL('#planner',true);showTrip()}});
+ const hash=location.hash;
+ if([2,4].includes(tripTab)){
+  const sky=tripTab===4,kind=sky?'constellation':'postcard',slot=document.createElement('details');
+  slot.dataset.noTranslate='';slot.className='jc jc-panel atelier-art';slot.id=kind;
+  slot.innerHTML=`<summary>${window.jewelIcon(sky?'stars':'card')} ${sky?'Jewel Constellation':'The Jewel Postcard'} · ${sky?t('旅の星座','Your stars'):t('思い出を一枚に','Create a keepsake')}</summary><div></div>`;
+  const target=panel.querySelector(sky?'.travel-stamps':'.journey');
+  target?.before(slot);
+  const box=slot.lastElementChild;
+  slot.ontoggle=async()=>{
+   if(!slot.open||slot.dataset.ready)return;
+   slot.dataset.ready='1';box.textContent=t('準備中…','Preparing…');
+   try{const module=await import('./keepsakes.js');if(box.isConnected)module[kind]({box,t,esc,state,all,href,track})}
+   catch{box.textContent=t('開けません。もう一度お試しください。','Could not open. Try again.');delete slot.dataset.ready}
+  };
+  if(hash==='#'+kind)slot.open=true
+ }
+ const jump={'#wallet':'#bp-shelf','#postcard':'#postcard','#constellation':'#constellation','#passport':'.travel-stamps','#lounge':'#lounge','#boarding-pass':'#bp-form','#map':'#my-country','#planner':'#trip-panel','#saved':'#trip-panel'}[hash];
+ if(jump)requestAnimationFrame(()=>document.querySelector(jump)?.scrollIntoView({block:hash==='#map'?'center':'start'}))
 }
 function bindTripPanel(){
- if(tripTab===5){window.ToramiPass.mount(document.getElementById('trip-panel'),state.trips);return}
+ if(tripTab===5){window.ToramiPass.mount(document.getElementById('trip-panel'),state.trips);
+ return}
  if(tripTab===4){bindMyMap();return}
  if(tripTab===2){bindSaved();return}
  document.querySelector('.planner-wishes').ontoggle=e=>{wishesOpen=e.currentTarget.open};
@@ -560,7 +583,7 @@ if(page==='rankings')bindRank();
 
 if(page==='gacha'){const h=document.getElementById('gacha-history-list');if(h){h.className='gacha-history-list';h.innerHTML=historyHTML()}}if(page==='destinations'){const form=document.getElementById('directory-form');let timer;form.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(()=>track('search_filter'),700)})}
 }
-function openAlbum(id,start=0){const a=albums().find(x=>x.id===id);if(!a?.photos?.length)return;let index=Math.max(0,Math.min(start,a.photos.length-1));const draw=()=>{const p=a.photos[index];document.getElementById('dialog-content').innerHTML=`<article class="photo-lightbox"><h2>${esc(t(a.title,a.titleEn||a.title))}</h2><img src="${esc(p.src)}" alt="${esc(t(p.alt||'',p.altEn||p.alt||''))}"><p>${esc(t(p.caption||'',p.captionEn||p.caption||''))}</p><small>${[p.takenAt,t(p.place,p.placeEn||p.place)].filter(Boolean).map(esc).join(' · ')}</small><div class="lightbox-save">${mediaHeart('data-like-photo',p.id,state.photoIds.includes(a.id+'/'+p.id),t('この写真にいいね','Like this photo'))}<span>${t('この写真にいいね','Like this photo')}</span><a href="my-trip.html#saved">${t('保存したもの','Saved')} ↗</a></div><div class="gallery-controls"><button id="album-prev" ${index===0?'disabled':''} aria-label="${t('前の写真','Previous photo')}">←</button><span>${index+1} / ${a.photos.length}</span><button id="album-next" ${index===a.photos.length-1?'disabled':''} aria-label="${t('次の写真','Next photo')}">→</button></div><div class="album-gallery">${a.photos.map((photo,i)=>`<button data-album-photo="${i}" aria-label="${t('写真','Photo')} ${i+1}"><img ${imageAttrs(photo.src)} alt="${esc(t(photo.alt||'',photo.altEn||photo.alt||''))}" loading="lazy"></button>`).join('')}</div></article>`;document.querySelector('[data-like-photo]').onclick=()=>{if(toggleMedia('photoIds',a.id+'/'+p.id)){draw();if(page==='mytrip'&&tripTab===2)showTrip();document.querySelector('[data-like-photo]').focus()}};document.querySelectorAll('[data-album-photo]').forEach(b=>b.onclick=()=>{index=Number(b.dataset.albumPhoto);draw()});document.getElementById('album-prev').onclick=()=>{index--;draw()};document.getElementById('album-next').onclick=()=>{index++;draw()}};openDialog('');draw();track('album_open',a.countryId)}
+function openAlbum(id,start=0){const a=albums().find(x=>x.id===id);if(!a?.photos?.length)return;let index=Math.max(0,Math.min(start,a.photos.length-1));const draw=()=>{const p=a.photos[index];document.getElementById('dialog-content').innerHTML=`<article class="photo-lightbox"><h2>${esc(t(a.title,a.titleEn||a.title))}</h2><img src="${esc(p.src)}" alt="${esc(t(p.alt||'',p.altEn||p.alt||''))}"><p>${esc(t(p.caption||'',p.captionEn||p.caption||''))}</p><small>${[p.takenAt,t(p.place,p.placeEn||p.place)].filter(Boolean).map(esc).join(' · ')}</small><a class="dream-link" href="my-trip.html?lang=${t("ja","en")}&amp;art=${encodeURIComponent(a.id+'/'+p.id)}#postcard">${t('この写真でポストカードを作る','Make a postcard with this photo')} →</a><div class="lightbox-save">${mediaHeart('data-like-photo',p.id,state.photoIds.includes(a.id+'/'+p.id),t('この写真にいいね','Like this photo'))}<span>${t('この写真にいいね','Like this photo')}</span><a href="my-trip.html#saved">${t('保存したもの','Saved')} ↗</a></div><div class="gallery-controls"><button id="album-prev" ${index===0?'disabled':''} aria-label="${t('前の写真','Previous photo')}">←</button><span>${index+1} / ${a.photos.length}</span><button id="album-next" ${index===a.photos.length-1?'disabled':''} aria-label="${t('次の写真','Next photo')}">→</button></div><div class="album-gallery">${a.photos.map((photo,i)=>`<button data-album-photo="${i}" aria-label="${t('写真','Photo')} ${i+1}"><img ${imageAttrs(photo.src)} alt="${esc(t(photo.alt||'',photo.altEn||photo.alt||''))}" loading="lazy"></button>`).join('')}</div></article>`;document.querySelector('[data-like-photo]').onclick=()=>{if(toggleMedia('photoIds',a.id+'/'+p.id)){draw();if(page==='mytrip'&&tripTab===2)showTrip();document.querySelector('[data-like-photo]').focus()}};document.querySelectorAll('[data-album-photo]').forEach(b=>b.onclick=()=>{index=Number(b.dataset.albumPhoto);draw()});document.getElementById('album-prev').onclick=()=>{index--;draw()};document.getElementById('album-next').onclick=()=>{index++;draw()}};openDialog('');draw();track('album_open',a.countryId)}
 function historyHTML(){return state.history.map(x=>by(x.id)).filter(Boolean).map(d=>`<a href="${href(d)}">${photo(d)}${esc(name(d))}</a>`).join('')||`<p>${t('次のひと回しから、ここに残ります。','Your next draw will appear here.')}</p>`}function recordGacha(d){state.history.unshift({id:d.id,at:new Date().toISOString()});state.history=state.history.slice(0,30);save();const h=document.getElementById('gacha-history-list');if(h)h.innerHTML=historyHTML()}
 let cityCache;
 function registeredCities(){

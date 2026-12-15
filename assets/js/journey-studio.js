@@ -30,14 +30,15 @@ window.JourneyStudio=({t,esc,all,by,href,state,save,track,fav,drops,dropUrl,citi
   const target=$('[name=addplan]')?.value;
   if(!ids.length&&!board)return;
   let p=plans.find(x=>x.id===target);
+  if(target&&!p)return;
   if(!p){
    const old=plans.find(x=>(source&&extras(x.id).source===source)||(row?.plan&&x.id===row.plan));
    if(old&&!board){selectTrip(old.id);return}
-   if(!confirm(t('新しい旅行計画を作りますか？','Create a new plan?')))return;
+   if(!board&&!confirm(t('新しい旅行計画を作りますか？','Create a new plan?')))return;
    p={id:uid(),title:(row?.title||title).slice(0,100),country:ids[0]?.split('~')[0]||'',start:row?.ticket?.start||'',end:row?.ticket?.end||'',costs:{},days:[],packing:[]};plans.push(p);
    extras(p.id).source=source||'';
   }
-  if(target&&board&&!confirm(t('未追加の項目だけを追加しますか？','Add only the missing items?')))return;
+
   const ext=extras(p.id);
   ext.places=[...new Set(ext.places.concat(ids))].filter(id=>id!==p.country);
   const ref=(window.TORAMI_TRAVEL_REVIEWS?.items||[]).find(x=>'review:'+x.id===q.get('item')&&x.publication==='public');
@@ -66,6 +67,7 @@ window.JourneyStudio=({t,esc,all,by,href,state,save,track,fav,drops,dropUrl,citi
   }
   const incoming=q.get('item')||'place:'+q.get('place');if(items.has(incoming))saved.add(incoming);
   let current=q.get('board')||history.state?.collection,editing=false,work,filter='',sort='manual';
+  if(items.has(incoming)&&q.has('place'))current=null;
   const missing=t('現在表示できません','Currently unavailable');
   const photo=(c)=>c?.src?`<img loading="lazy" alt="" src="${esc(c.src)}">`:'';
   const catalog=b=>[...new Set([b.cover,...b.items])].filter(id=>b.items.includes(id)).map(id=>items.get(id)).filter(Boolean);
@@ -83,14 +85,15 @@ window.JourneyStudio=({t,esc,all,by,href,state,save,track,fav,drops,dropUrl,citi
    const bar=`<input type="search" id="board-filter" value="${esc(filter)}" placeholder="${t('名前・旅先で検索','Search collection')}" aria-label="${t('検索','Search')}">`;
    const key=id=>items.get(id)?.label||missing;
    if(!a){
-    box.innerHTML=head+`<div class="jc-line">${bar}<a href="destinations.html">Explore ↗</a></div><div class="board-grid">${boards.map((b,i)=>`<button class="board-cover" style="--tone:${tones[b.color]}" data-op="open:${i}">${cover(b)}<strong>${esc(b.title)}</strong><small>${b.items.length} ${t('件','items')}</small></button>`).join('')}<button class="board-cover" data-op="new"><span class="collage"><b>＋</b></span><strong>${t('新規ボード','New board')}</strong></button></div>`;
+    const choice=items.get(incoming);
+    box.innerHTML=head+(choice?`<p class="jc-tile">${esc(choice.label)} · ${t('保存するボードを開いて「追加」、または新規作成。','Open a board and choose Add, or create a new board.')}</p>`:!boards.length?`<a class="dream-link" href="destinations.html#dream">${t('心に残る景色をひとつのボードに。','Collect the places you keep dreaming of.')} →</a>`:'')+`<div class="jc-line">${bar}<a href="destinations.html">Explore ↗</a></div><div class="board-grid">${boards.map((b,i)=>`<button class="board-cover" style="--tone:${tones[b.color]}" data-op="open:${i}">${cover(b)}<strong>${esc(b.title)}</strong><small>${b.items.length} ${t('件','items')}</small></button>`).join('')}<button class="board-cover" data-op="new"><span class="collage"><b>＋</b></span><strong>${t('新規ボード','New board')}</strong></button></div>`;
    }else if(editing){
     box.innerHTML=`<h2>${real?t('ボードを編集','Edit board'):t('新しいボード','New board')}</h2><form id="board-info" data-board="${boards.indexOf(real)}"><div class="jc-grid">${field('title',t('ボード名','Board name'),a.title,'text','required maxlength=60')+field('note',t('説明','Description'),a.note,'text','maxlength=180')+tone(a.color)+sel('cover',t('表紙の1枚目','Lead photo'),[['',t('自動','Auto')],...a.items.map(id=>[id,key(id)])],a.cover)}</div><div class="jc-line">${send}${btn('cancel',t('キャンセル','Cancel'))}</div></form>`;
     $('#board-info').onsubmit=e=>{
      e.preventDefault();sync();if(!a.title.trim())return notice(t('名前を入力してください','Enter a name'));
      if(real)Object.assign(real,a);else boards.unshift(a);
      for(const [id,list] of transfers){const dest=boards.find(b=>b.id===id);if(dest)dest.items=[...new Set([...dest.items,...list])]}
-     if(ok()){if(!real)track('board_created');if(added)track('board_save');go(a.id);notice(t('保存しました','Saved'))}
+     if(ok()){if(!real)track('board_created');if(added)track('board_save');go(a.id);window.jewelPulse?.('save');notice(t('保存しました','Saved'))}
     }
    }else{
     box.innerHTML=`<div class="jc-line">${btn('list',t('‹ 一覧','‹ Collection'))}${btn('modify',t('編集','Edit'))}<details><summary>${t('管理','Manage')}</summary>${btn('copy',t('複製','Duplicate'))+btn('up','↑')+btn('down','↓')+btn('delete',t('削除','Delete'))}</details></div><h2>${esc(a.title)}</h2><p>${esc(a.note)} · ${a.items.length} ${t('件','items')}</p>${bar}${sel('sort',t('並び順','Order'),[['manual',t('保存順','Custom')],['alpha',t('名前順','Name')]],sort)}`;
@@ -104,17 +107,21 @@ window.JourneyStudio=({t,esc,all,by,href,state,save,track,fav,drops,dropUrl,citi
      if(editing){sync();added=true}else if(!real)return;
      a.items.push(id);if(!editing){if(!ok())return;track('board_save');notice(t('追加しました','Added'))}draw()
     };
+    if(!editing&&a.items.some(k=>k.startsWith('place:'))){
+     const item=a.items.find(k=>k===incoming)||a.items.find(k=>k.startsWith('place:'));
+     if(item.startsWith('place:'))box.insertAdjacentHTML('beforeend',`<a class="dream-link" href="my-trip.html?lang=${t('ja','en')}&amp;place=${encodeURIComponent(item.slice(6))}#boarding-pass">${window.jewelIcon('ticket')} Dream Ticket · ${esc(key(item))} →</a>`)
+    }
     const rows=a.items.map((id,i)=>({id,i,c:items.get(id)}));
     if(!editing&&sort==='alpha')rows.sort((l,r)=>key(l.id).localeCompare(key(r.id)));
     box.insertAdjacentHTML('beforeend',`<div class="collection-tiles ${editing?'edit':''}">${rows.map(({c,id,i})=>`<article data-index="${i}">${c?`<a href="${esc(c.url)}"><span class="collage">${photo(c)}</span>${esc(c.label)}</a>`:missing}${editing?`<div class="jc-line">${btn('prev:'+i,'↑')+btn('next:'+i,'↓')+btn('remove:'+i,t('外す','Remove'))}${real&&boards.length>1?sel('target',t('他のボード','Another board'),boards.filter(b=>b!==real).map(b=>[b.id,b.title]))+btn('move:'+i,t('移動','Move'))+btn('also:'+i,t('両方に保存','Save in both')):''}</div>`:c?link(c.d.id,t('搭乗券','Ticket')):''}</article>`).join('')}</div>`);
     if(!editing&&rows.some(x=>x.c)){
      const linked=plans.filter(p=>studio.plans[p.id]?.boards.includes(a.id));
-     box.insertAdjacentHTML('beforeend',`<section class="jc-tile"><h3>Journey Studio</h3>${linked.map(p=>btn('visit:'+plans.indexOf(p),t('開く · ','Open · ')+p.title)).join('')}${sel('addplan',t('追加先','Add to'),[['',t('新しい旅行','New trip')],...planOptions],linked[0]?.id||'')}<div class="delta"></div></section>`);
+     box.insertAdjacentHTML('beforeend',`<section class="jc-tile merge-panel"><h3>Journey Studio</h3>${linked.map(p=>btn('visit:'+plans.indexOf(p),t('開く · ','Open · ')+p.title)).join('')}${sel('addplan',t('旅行を選ぶ · 新規または既存','Create a trip or choose an existing trip'),[['',t('新しい旅行','New trip')],...planOptions],linked[0]?.id||'')}<div class="delta"></div></section>`);
      const delta=()=>{
       const p=plans.find(x=>x.id===$('[name=addplan]').value),ext=p&&studio.plans[p.id];
       const has=({id,c})=>p&&(id.startsWith('place:')?p.country===c.d.id||ext?.places.includes(c.d.id):id.startsWith('review:')?ext?.reviews?.includes(id.slice(7)):ext?.references?.includes(id));
       const live=rows.filter(x=>x.c),pending=live.filter(x=>!has(x));
-      $('.delta').innerHTML=`<ul>${live.map(x=>`<li>${has(x)?t('追加済み','Added'):t('未追加','New')} · ${esc(key(x.id))}</li>`).join('')}</ul>${pending.length?btn('plan',p?t('未追加分を反映','Add missing items'):t('旅行計画を作成','Create trip'),'precious'):t('すべて追加済み','Up to date')}`;
+      $('.delta').innerHTML=`<p>${t('追加済み','Added')} ${live.length-pending.length}　·　${t('新規','New')} ${pending.length}</p><ul>${live.map(x=>`<li>${has(x)?t('追加済み','Added'):t('未追加','New')} · ${esc(key(x.id))}</li>`).join('')}</ul>${pending.length?btn('plan',p?t('未追加分を反映','Add missing items'):t('旅行計画を作成','Create trip'),'precious'):t('すべて追加済み','Up to date')}`;
      };
      $('[name=addplan]').onchange=delta;delta()
     }
@@ -130,7 +137,7 @@ window.JourneyStudio=({t,esc,all,by,href,state,save,track,fav,drops,dropUrl,citi
     const b=e.target.closest('[data-op]');if(!b)return;const [op,n]=b.dataset.op.split(':'),i=Number(n);
     if(op==='open')return go(boards[i].id);
     if(op==='list'||op==='cancel')return go(op==='list'?null:real?.id);
-    if(op==='modify'||op==='new'){transfers=new Map();added=false;editing=true;work=real?structuredClone(real):{id:uid(),title:'',note:'',color:0,items:[]};draw();$('[name=title]').focus();return}
+    if(op==='modify'||op==='new'){transfers=new Map();added=false;editing=true;work=real?structuredClone(real):{id:uid(),title:'',note:'',color:0,items:items.has(incoming)?[incoming]:[]};if(!real&&work.items.length)added=true;draw();$('[name=title]').focus();return}
     if(!a)return;
     if(op==='visit')return selectTrip(plans[i].id);
     if(op==='plan')return makeTrip(a.items.map(x=>items.get(x)?.d.id).filter(Boolean),a.title,a.id,'board:'+a.id);
@@ -162,6 +169,65 @@ window.JourneyStudio=({t,esc,all,by,href,state,save,track,fav,drops,dropUrl,citi
   const tripState=p=>!p.start?t('日付未定','Undated'):p.start>date?'D−'+(days(date,p.start)-1):(p.end||p.start)<date?t('終了','Past'):t('旅行中','Travelling');
   const place=q.get('place'),from=q.get('pass'),tickets=window.ToramiPass;
   let wallet=[];try{wallet=tickets.read()}catch{}
+  function ledger(p,ext){
+  const scale=r=>{const c=r.base;if(r.iso===ext.currency)return 1;if(!c)return NaN;if(!Number.isFinite(r.rate)||r.rate<=0)return NaN;if(c===ext.currency)return r.rate;
+    const bridge=M.quote(1,c,ext.currency);return bridge.rate?r.rate*bridge.rate:NaN};
+  const validCurrency=c=>M.currencies.includes(c);
+  const converted=r=>validCurrency(r.iso)?r.amount*scale(r):NaN;
+  const fmt=n=>!Number.isFinite(n)?t('換算不可','Unavailable'):Number(n.toFixed(2)).toLocaleString()+' '+ext.currency;
+  const total=()=>Object.values(p.costs).reduce((a,b)=>a+b,0);
+  const base=()=>M.quote(total(),'JPY',ext.currency).amount,spent=()=>ext.expenses.reduce((a,b)=>a+converted(b),0);
+  const sorted=k=>[...ext[k]].sort((a,b)=>a.date.localeCompare(b.date)||(k==='events'&&ext.manual?0:(a.time||'24:00').localeCompare(b.time||'24:00'))||((a.order??1e8)-(b.order??1e8)));
+   return {scale,validCurrency,converted,fmt,total,base,spent,sorted}
+  }
+  function lounge(grid){
+   const node=document.createElement('section');node.id='lounge';grid.before(node);
+   const icon=window.jewelIcon;
+   const status=r=>!r.start?0:r.start>date?1:(r.end||r.start)<date?3:2;
+   const weight=[2,1,0,3];
+   const list=plans.slice().sort((a,b)=>weight[status(a)]-weight[status(b)]||(status(a)===3?b.start.localeCompare(a.start):a.start.localeCompare(b.start)));
+   if(!list.length){
+    node.innerHTML=`<a class="dream-link" href="destinations.html?lang=${t('ja','en')}#dream">${icon('dream')} ${t('旅の気分から始める','Find your next destination')} →</a>`;
+    return
+   }
+   function drawTrip(r){
+    const i=status(r),d=by(r.country),x=studio.plans[r.id]||{currency:'JPY',expenses:[],events:[],bookings:[]};
+    const {base,spent,fmt,sorted}=ledger(r,x),limit=base(),cost=spent(),next=sorted('events').find(e=>i!==2||e.date>=date);
+    const linked=wallet.find(a=>a.plan===r.id||x.tickets?.includes(String(a.id))||x.source==='pass:'+a.id);
+    const label=t(['夢の旅','出発まで','旅の途中','思い出'],['Dream','Upcoming','Travelling','Memories'])[i],lang=t('ja','en');
+    const ticketURL='my-trip.html?lang='+lang+'&amp;plan='+encodeURIComponent(r.id)+(i===3?'&amp;edition=memory':'')+'#boarding-pass';
+    const tile=(k,ic,title,text)=>`<button data-pane="${k}">${icon(ic)}<strong>${title}</strong><span>${text}</span></button>`;
+    node.innerHTML=`<div class="lounge-title"><h3>${icon('lounge')} Departure Lounge</h3>${plans.length>1?sel('journey',t('旅行を選ぶ','Switch trip'),planOptions,r.id):''}</div>
+     <article>${d?.image?`<img alt="" src="assets/img/${esc(d.image)}">`:''}
+     <div><span class="eyebrow">${label} ${i===1?days(date,r.start)-1+t('日',' days to go'):''}</span><h2>${esc(r.title)}</h2><p>${esc(name(d))} · ${esc([r.start,r.end].filter(Boolean).join(' – '))||t('日付未定','Dates open')}</p>
+      <button class="precious" data-pane="${[0,3,0,4][i]}">${t(['旅程を描く','持ち物を確認','予定を見る','思い出を書く'],['Sketch an itinerary','Check packing','View itinerary','Write a memory'])[i]} →</button>
+      <button data-pane="edit">${t('旅行を編集','Edit trip')}</button></div></article>
+     <div class="prep-grid">
+      <a href="${linked?'my-trip.html?lang='+lang+'&amp;ticket='+linked.id+'#boarding-pass':ticketURL}">${linked?`<span class="wallet-thumb">${tickets.thumbnail(linked)}</span>`:icon('ticket')}<strong>${linked?t('搭乗券を見る','View ticket'):t('搭乗券を作る','Create ticket')}</strong></a>
+      ${tile(3,'bag',t('持ち物','Packing'),r.packing.length?`${r.packing.filter(v=>v.done).length}/${r.packing.length} · ${prep(r)}`:t('未設定','Not set'))}
+      ${tile(1,'calendar',t('予約メモ','Booking notes'),x.bookings.length+t('件',' recorded'))}
+      ${tile(2,'budget',t('予算と支出','Budget & spend'),`${limit?fmt(limit):t('予算未設定','No budget')} / ${fmt(cost)}${limit?'<br>'+t('残り ','Left ')+fmt(limit-cost):''}`)}
+      ${tile(0,'plane',t('旅程','Itinerary'),next?esc([next.date,next.time,next.title].filter(Boolean).join(' · ')):t('予定なし','No plans'))}
+      <a href="${d?esc(href(d))+'#essentials':'https://www.anzen.mofa.go.jp/'}">${icon('explore')}<strong>${t('渡航の基本','Essentials')}</strong>${t('公式情報を確認','Check official sources')} ↗</a>
+     </div>
+     <div class="jc-line"><button data-pane="overview">${t('旅行詳細','Trip overview')}</button>
+      ${i===3?`<a href="my-trip.html?lang=${lang}#map">${t('訪問国を登録','Log a visit')}</a><a href="${ticketURL}">Memory Ticket</a><a href="my-trip.html?lang=${lang}#postcard">Jewel Postcard</a>`:''}
+      <small>${t('登録日程に基づく表示です。予約状況は各社でご確認ください。','Based on saved dates. Check reservations with your provider.')}</small></div>`;
+    const selector=node.querySelector('select');if(selector)selector.onchange=()=>{drawTrip(plans.find(p=>p.id===selector.value));node.querySelector('select').focus({preventScroll:true})};
+    node.onclick=e=>{
+     const pane=e.target.closest('[data-pane]')?.dataset.pane;if(!pane)return;
+     selectTrip(r.id);
+     if(pane!=='overview')host.querySelector(pane==='edit'?'[data-op=change]':'[data-op="tab:'+pane+'"]')?.click();
+     host.scrollIntoView()
+    }
+   }
+   drawTrip(list.find(r=>r.id===history.state?.lastLounge)||list[0]);
+   if('IntersectionObserver' in window){
+    const observer=new IntersectionObserver(([e])=>{if(e.isIntersecting){observer.disconnect();if(!window.loungeSeen){track('departure_lounge_open');window.loungeSeen=true}}});
+    observer.observe(node);host.addEventListener('redraw',()=>observer.disconnect(),{once:true})
+   }
+  }
+
   const fromTicket=wallet.find(r=>String(r.id)===from);
   box.innerHTML=`<h2>Journey Studio</h2>${by(place)?`<div class="jc-tile">${esc(name(by(place)))}${sel('addplan',t('追加先','Add to'),[['',t('新規','New')],...planOptions])}${btn('add',t('旅行に追加','Add to trip'),'precious')}</div>`:''}
   <div class="jc-grid">${plans.map((r,i)=>`<article class="jc-tile"><small>${tripState(r)} · ${esc(r.start)} – ${esc(r.end)}</small><h4>${esc(r.title)}</h4>${esc(name(by(r.country)))} · ${t('準備','Packed')} ${prep(r)}<br>${btn('select:'+i,t('開く','Open'),r===p?'precious':'')}</article>`).join('')}</div>`;
@@ -176,6 +242,7 @@ window.JourneyStudio=({t,esc,all,by,href,state,save,track,fav,drops,dropUrl,citi
     const dest=by(r.country),count=wallet.filter(x=>x.plan===r.id||studio.plans[r.id]?.tickets?.includes(String(x.id))||studio.plans[r.id]?.source==='pass:'+x.id).length;
     return `<button class="trip-cover" data-op="select:${i}"><span class="collage">${dest?.image?`<img src="assets/img/${esc(dest.image)}" alt="" loading="lazy">`:'<b>◇</b>'}</span><small>${tripState(r)} · ${esc(name(dest))}</small><strong>${esc(r.title)}</strong><small>${esc([r.start,r.end].filter(Boolean).join(' – '))}</small><small>${t('準備','Packed')} ${prep(r)} · ${t('搭乗券','Tickets')} ${count}</small></button>`
    }).join('');
+   if(!by(place))lounge(grid);
    grid.onclick=e=>{const b=e.target.closest('[data-op]');if(b)selectTrip(plans[+b.dataset.op.split(':')[1]].id)};
    return
   }
@@ -196,14 +263,7 @@ window.JourneyStudio=({t,esc,all,by,href,state,save,track,fav,drops,dropUrl,citi
   const kinds=['events','bookings','expenses'],lbl=t(['日別の予定','予約メモ','支出','持ち物','思い出'],['Itinerary','Bookings','Expenses','Packing','Memories']);
   let idx=-1,edit=-1;
   if(history.state?.creating){sub('trip-delete').hidden=true;sub('trip-print').hidden=true;showEdit()}
-  const scale=r=>{const c=r.base;if(r.iso===ext.currency)return 1;if(!c)return NaN;if(!Number.isFinite(r.rate)||r.rate<=0)return NaN;if(c===ext.currency)return r.rate;
-    const bridge=M.quote(1,c,ext.currency);return bridge.rate?r.rate*bridge.rate:NaN};
-  const validCurrency=c=>M.currencies.includes(c);
-  const converted=r=>validCurrency(r.iso)?r.amount*scale(r):NaN;
-  const fmt=n=>!Number.isFinite(n)?t('換算不可','Unavailable'):Number(n.toFixed(2)).toLocaleString()+' '+ext.currency;
-  const total=()=>Object.values(p.costs).reduce((a,b)=>a+b,0);
-  const base=()=>M.quote(total(),'JPY',ext.currency).amount,spent=()=>ext.expenses.reduce((a,b)=>a+converted(b),0);
-  const sorted=k=>[...ext[k]].sort((a,b)=>a.date.localeCompare(b.date)||(k==='events'&&ext.manual?0:(a.time||'24:00').localeCompare(b.time||'24:00'))||((a.order??1e8)-(b.order??1e8)));
+  const {scale,validCurrency,converted,fmt,total,base,spent,sorted}=ledger(p,ext);
   const packing=t([['ビーチ旅行','水着','日焼け止め','サンダル'],['冬・雪国','手袋','防寒靴','重ね着'],['一人旅','充電器','緊急連絡先','予備資金'],['都市旅行','歩きやすい靴','交通アプリ','折り畳み傘'],['長期旅行','洗濯用品','常備品','変換プラグ']],[['Beach','Swimwear','Sunscreen','Sandals'],['Snow','Gloves','Boots','Layers'],['Solo','Charger','Contacts','Backup funds'],['City','Walking shoes','Transit app','Umbrella'],['Long stay','Laundry kit','Personal supplies','Adapter']]);
   function tabulate(k,paper=false){
    let lastDate='';return sorted(k).map(r=>{let i=ext[k].indexOf(r),heading=k==='events'&&lastDate!==r.date;lastDate=r.date;return `${heading?'<h4 class="jc-date">'+esc(r.date)+'</h4>':''}<article class="jc-tile"><small>${esc(r.date)}　${esc(r.time)} · ${categories[r.cat]}</small><h4>${esc(r.title)}</h4>${esc(r.place)}　${esc(r.memo)}<p>${esc(r.amount)} ${esc(r.iso)}${r.iso!==ext.currency?' ≈ '+fmt(converted(r))+' · ECB '+esc(r.asOf||M.asOf)+' × '+Number(Number(r.rate).toFixed(6))+' '+esc(r.base||ext.currency)+(r.base&&r.base!==ext.currency?' → '+ext.currency+' ('+M.asOf+')':''):''}</p>${/^https?:\/\//.test(r.url)?`<a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">URL ↗</a>`:''}${paper?'':`<div class="jc-line">${btn('edit:'+i,t('編集','Edit'))+btn('remove:'+i,t('削除','Delete'))}${k==='events'?btn('up:'+i,'↑')+btn('down:'+i,'↓'):''}</div>`}</article>`}).join('')
@@ -229,7 +289,7 @@ window.JourneyStudio=({t,esc,all,by,href,state,save,track,fav,drops,dropUrl,citi
    ${idx===-1?`<div class="jc-grid"><article class="jc-tile">${lbl[0]} · ${ext.events.length}<br>${lbl[1]} · ${ext.bookings.length}</article><article class="jc-tile">${t('支出','Spent')} · ${fmt(spent())}<br>${lbl[3]} · ${prep(p)}</article></div>`:idx<3?`<small>${idx===1?t('予約の控えです。カードや旅券番号を記入しないでください。','Notes only. Do not enter card or passport numbers.') :t('↑↓ は日内の手動順。日付の移動は編集から。ICSは時差変換しない現地時刻です。','Arrows reorder a day. Edit to move dates. ICS uses floating local time.')}</small>
    <form data-record="${edit}" id="js-entry"><div class="jc-grid">
    ${field('date',t('日付','Date'),r.date||p.start,'date','required')+field('time',t('時間','Time'),r.time,'time')+field('title',t('タイトル','Title'),r.title,'text','required maxlength=100')+sel('cat',t('分類','Category'),categories.map((x,i)=>[i,x]),r.cat)+field('place',t('場所','Location'),r.place)+field('url','URL',r.url,'url','pattern="https?://.+"')+field('memo',t('メモ','Note'),r.memo)+field('amount',idx===2?t('支出額','Amount'):t('予定金額','Estimate'),r.amount??0,'number','step="any" min="0" max="1000000000" required')+sel('iso',t('通貨','Currency'),M.currencies.map(x=>[x,x]),r.iso||ext.currency)}</div>
-   ${send} ${edit>=0?btn('cancel',t('キャンセル','Cancel')):''}</form><div class="jc-grid">${tabulate(k)}</div>`:idx===3?`<p>${t('準備率','Packed')} ${prep(p)}</p><div class="jc-line">${packing.map(([l],i)=>btn('pack:'+i,l)).join('')}</div><a href="#packing-list">${t('持ち物を確認','Open list')}</a>`:`<label>${t('私の振り返り（非公開）','Private reflection')}<textarea name="memo">${esc(ext.memo)}</textarea></label>${field('best',t('最高の瞬間','Best moment'),ext.best)}<p>${fmt(spent())} · ${[p.country,...ext.places].filter(id=>state.visited.includes(id.split('~')[0])).map(id=>esc(name(by(id)))).join(' · ')}</p>${btn('memory',t('保存','Save'))} <a href="#passport">Passport</a>`}
+   ${send} ${edit>=0?btn('cancel',t('キャンセル','Cancel')):''}</form><div class="jc-grid">${tabulate(k)}</div>`:idx===3?`<p>${t('準備率','Packed')} ${prep(p)}</p><div class="jc-line">${packing.map(([l],i)=>btn('pack:'+i,l)).join('')}</div><a href="#packing-list">${t('持ち物を確認','Open list')}</a>`:`<label>${t('私の振り返り（非公開）','Private reflection')}<textarea name="memo">${esc(ext.memo)}</textarea></label>${field('best',t('最高の瞬間','Best moment'),ext.best)}<p>${fmt(spent())} · ${[p.country,...ext.places].filter(id=>state.visited.includes(id.split('~')[0])).map(id=>esc(name(by(id)))).join(' · ')}</p>${btn('memory',t('保存','Save'))} <a href="#passport">Passport</a> <a href="my-trip.html?lang=${t('ja','en')}#postcard">Jewel Postcard →</a>`}
    <div class="jc-line">${btn('ics','Calendar · ICS')+btn('csv','CSV')+btn('print','PDF / Print')}</div>`;
    const entry=hub.querySelector('form');
    if(entry)entry.onsubmit=e=>{
@@ -307,7 +367,7 @@ window.JourneyStudio=({t,esc,all,by,href,state,save,track,fav,drops,dropUrl,citi
   function draw(){
    let pool=visited.filter(d=>!region||d.region===region),pair=pool.slice(index,index+2);
    box.innerHTML=`<div class="j-cover" style="--tone:${tones[meta.color||0]}"><small>TORAMI TRAVEL　/　SOUVENIR</small><h3>The Jewel Passport</h3><img width="78" alt="" src="assets/torami-crystal/icons/globe-108.webp"><p>${esc(meta.nick||'My Collection')} · ${n} / ${all.length} · ${(100*n/all.length).toFixed(1)}%</p></div>
-   <form id="passport-meta"><div class="jc-grid">${field('nick',t('ニックネーム','Nickname'),meta.nick,'text','maxlength=35')+tone(meta.color)}</div>${send}</form>
+   <a class="dream-link" href="my-trip.html?lang=${t('ja','en')}#constellation">${window.jewelIcon('stars')} Jewel Constellation →</a><form id="passport-meta"><div class="jc-grid">${field('nick',t('ニックネーム','Nickname'),meta.nick,'text','maxlength=35')+tone(meta.color)}</div>${send}</form>
    <div class="jb-badges">${badges.map(([k,a,b],i)=>`<div class="${a>=b?'precious':'jc-tile'}" style="--tone:${tones[i%5]}">${a>=b?'✓ ':''}${k}<br><small>${Math.min(a,b)} / ${b} ${i===3?t('北欧5カ国','Nordic countries'):i===4?t('大州','continents'):t('国・地域','places')}</small></div>`).join('')}</div>
    ${sel('region',t('地域','Region'),[['',t('すべて','All')],...regions.map(r=>{const count=visited.filter(x=>x.region===r).length,total=all.filter(x=>x.region===r).length;return [r,r+' · '+count+'/'+total+' ('+Math.round(count*100/total)+'%)']})],region)}
    <div class="jc-line">${index?btn('prev','←'):''} ${pool.length?Math.floor(index/2)+1:0} / ${Math.ceil(pool.length/2)} ${index+2<pool.length?btn('next','→'):''}</div>

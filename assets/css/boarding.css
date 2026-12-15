@@ -53,7 +53,7 @@ body[data-page=mytrip]:has([data-trip-tab="5"][aria-selected=true]) .page-curren
 @media(prefers-reduced-motion:no-preference){
  .issuing .bp-paper{animation:issue-paper .62s ease-out}
  .issuing{position:relative;overflow:hidden}
- .issuing:after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(106deg,transparent 40%,#fff9 49%,transparent 58%);animation:issue-shine .72s ease-out both}
+ .issuing:after{content:'';position:absolute;inset:0 0 84%;pointer-events:none;background:linear-gradient(106deg,transparent 40%,#fffa 49%,transparent 58%);animation:issue-shine .72s ease-out both}
  @keyframes issue-paper{from{transform:translateY(-28px);opacity:.2}}
  @keyframes issue-shine{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
 }
@@ -63,7 +63,7 @@ body[data-page=mytrip]:has([data-trip-tab="5"][aria-selected=true]) .page-curren
 #bp-wrap input,.bp-form select,.bp-form input:not([type=checkbox],[type=radio]){font-size:16px}
 #app .bp-wrap #bp-form fieldset label{background:var(--pearl);border-radius:19px;padding:4px 8px 4px 4px}
 #bp-form fieldset label:has(:checked){outline:2px solid var(--stone)}
-#app #bp-form fieldset input{appearance:none;flex:0 0 28px;min-height:28px;max-height:28px;padding:0;min-width:28px;width:28px;height:28px;border-radius:50%;margin:0;background:radial-gradient(ellipse at 35% 15%,white,transparent 32%),radial-gradient(ellipse at 65% 97%,#acfaffaa,transparent 48%),linear-gradient(136deg,#fff6,transparent 38%,#08132e65),var(--stone);box-shadow:inset 0 0 3px #fff9}
+#app #bp-form fieldset input{appearance:none;flex:0 0 28px;min-height:28px;max-height:28px;padding:0;min-width:28px;width:28px;height:28px;border-radius:50%;margin:0;background:var(--aqua-stone);box-shadow:inset 0 0 3px #fff9}
 #app #bp-form fieldset :checked{border:4px double white}
 #app #bp-form :is(input:not([type=radio]),select){font-size:16px;min-height:44px}
 
@@ -72,10 +72,10 @@ body[data-page=mytrip]:has([data-trip-tab="5"][aria-selected=true]) .page-curren
 #app #bp-form fieldset label:has(:checked){outline-offset:1px}
 #app #bp-form fieldset label:has(:focus-visible){outline:3px solid #063d53;outline-offset:3px}
 #app #bp-form fieldset input:checked+span:after{content:" ✓"}
-#app #bp-form fieldset input[value=emerald]{--stone:#065142;background:radial-gradient(ellipse at 34% 23%,white,transparent 25%),radial-gradient(at 73% 88%,#6de9a9,transparent 45%),linear-gradient(155deg,#19ae9b,#034437 66%,#0a6559)}
-#app #bp-form fieldset input[value=champagne]{background:radial-gradient(at 30% 25%,white,transparent 26%),linear-gradient(120deg,#a47832,#f3ce86,#794422 57%,#ffe0a7)}
-#app #bp-form fieldset input[value=rose-quartz]{background:radial-gradient(at 34% 19%,white,transparent 30%),radial-gradient(ellipse at 32% 94%,#ffe7d9,transparent 56%),linear-gradient(40deg,#ac3861,#f798b5,#883059)}
-#app #bp-form fieldset input[value=amethyst]{background:radial-gradient(at 35% 24%,white,transparent 24%),linear-gradient(125deg,#cebeff6b 42%,transparent 43%),radial-gradient(at 73% 80%,#c8a2fa,#441672 56%,#a480d7)}
+#app #bp-form fieldset input[value=emerald]{--stone:#065142;background:var(--emerald-stone)}
+#app #bp-form fieldset input[value=champagne]{background:var(--champagne-stone)}
+#app #bp-form fieldset input[value=rose-quartz]{background:var(--rose-stone)}
+#app #bp-form fieldset input[value=amethyst]{background:var(--violet-stone)}
 #app #bp-list .wallet-open{display:block;width:100%;background:transparent;box-shadow:none;padding:3px;border:0;color:var(--ink)}
 .wallet-open strong,.wallet-open small{display:block;margin-top:6px}
 #app .bp-wrap.viewing .bp-grid{display:block;max-width:580px;margin:auto}

@@ -259,7 +259,8 @@ function mount(panel,trips){
    const query=$('#wallet-query').value.toLowerCase();
    const filtered=rows.filter(({id,title,ticket:v})=>[title,v.name,v.color,v.edition,places.get(v.to)?.ja,places.get(v.to)?.en].join(' ').toLowerCase().includes(query));
    cap=Math.min(cap,Math.max(12,Math.ceil(filtered.length/12)*12));
-   $('#bp-list').innerHTML=filtered.slice(cap-12,cap).map(({id,title,ticket:v})=>`<article data-id="${id}" style="--stone:${themes.find(x=>x[0]===v.color)[3]}"><button type="button" data-task="view" class="wallet-open"><div class="wallet-thumb">${ticket(v,id)}</div><strong>${esc(label(places.get(v.to)))}</strong><small>${esc(v.edition||'Dream Ticket')} · ${themes.find(x=>x[0]===v.color)[1]}</small><small>${esc(title)} ${v.start?pretty(v.start):''}</small></button></article>`).join('')||`<p>${t('搭乗券はまだありません。','No tickets found.')}</p>`;
+   $('#bp-list').innerHTML=filtered.slice(cap-12,cap).map(({id,title,ticket:v})=>`<article data-id="${id}" style="--stone:${themes.find(x=>x[0]===v.color)[3]}"><button type="button" data-task="view" class="wallet-open"><div class="wallet-thumb">${ticket(v,id)}</div><strong>${esc(label(places.get(v.to)))}</strong><small>${esc(v.edition||'Dream Ticket')} · ${themes.find(x=>x[0]===v.color)[1]}</small><small>${esc(title)} ${v.start?pretty(v.start):''}</small></button></article>`).join('')||`<p>${query?t('該当する搭乗券はありません。','No matches. Try a different search.'):t('日付が決まる前から、最初の一枚を。','Create your first ticket, even before you set a date.')}</p>`;
+   $('#bp-shelf .range').textContent=(filtered.length?(cap-11)+'–'+Math.min(cap,filtered.length):'0')+t(' / ',' of ')+filtered.length+t('枚',' tickets')+(query?t(' · 全',' · total ')+rows.length:'');
    $('#bp-more').hidden=filtered.length<=cap;$('#bp-prev').hidden=cap===12;
   }catch{$('#bp-list').textContent=problem}
  }
@@ -285,12 +286,13 @@ function mount(panel,trips){
    const id=old?.id||nextId(rows);
    if(old)old.ticket=v;else rows.push({id,created:Date.now(),ticket:v});
    const record=rows.find(r=>r.id===id);record.title=f.triptitle.value.trim();record.plan=trips[$('#bp-plans')?.value]?.id||'';
-   save(rows);fill({...v,triptitle:record.title,plan:record.plan},id);list();
-   if(!old){track('pass_created');const paper=$('#bp-view');paper.classList.remove('issuing');void paper.offsetWidth;paper.classList.add('issuing');paper.scrollIntoView({block:'start'})}status.textContent=t('このブラウザに保存しました。','Saved in this browser.')
+   save(rows);if(!old){cap=12;$('#wallet-query').value='';$('#bp-sort').value='recent'}fill({...v,triptitle:record.title,plan:record.plan},id);list();
+   if(!old){track('pass_created');const paper=$('#bp-view');paper.classList.remove('issuing');void paper.offsetWidth;paper.classList.add('issuing');clearTimeout(paper.issueTimer);paper.issueTimer=setTimeout(()=>paper.classList.remove('issuing'),760);paper.scrollIntoView({block:'start'})}status.textContent=t('このブラウザに保存しました。','Saved in this browser.')
   }catch{fail.textContent=problem}
  };
  let cap=12;
- $('#bp-list').insertAdjacentHTML('afterend','<button id="bp-more" hidden>'+t('もっと見る','Show more')+'</button>');
+ $('#bp-list').insertAdjacentHTML('beforebegin','<p class="range" role="status"></p>');
+ $('#bp-list').insertAdjacentHTML('afterend','<button id="bp-more" hidden>'+t('次へ','Next')+'</button>');
  $('#bp-more').insertAdjacentHTML('beforebegin',`<button type="button" id="bp-prev">${t('前へ','Previous')}</button>`);
  $('#bp-more').onclick=()=>{cap+=12;list();$('#bp-shelf').scrollIntoView()};
  $('#bp-prev').onclick=()=>{cap-=12;list();$('#bp-shelf').scrollIntoView()};
@@ -305,7 +307,7 @@ function mount(panel,trips){
  };
 
  $('#wallet-query').oninput=()=>{cap=12;list()};
- $('#bp-sort').onchange=list;
+ $('#bp-sort').onchange=()=>{cap=12;list()};
  $('#bp-list').onclick=e=>{
   const button=e.target.closest('[data-task]');if(!button)return;
   operate(button.dataset.task,Number(button.closest('article').dataset.id))
@@ -318,7 +320,7 @@ function mount(panel,trips){
     if(!confirm(t('この搭乗券を削除しますか？','Delete this ticket?')))return;
     save(rows.filter(x=>x.id!==id));leave();if(editing===id)fill();list();$('#bp-shelf').scrollIntoView();return
    }
-   if(task==='copy'){row.id=nextId(rows);const source=read();source.push({...row,created:Date.now()});save(source);list();track('pass_created','copy')}
+   if(task==='copy'){row.id=nextId(rows);const source=read();source.push({...row,created:Date.now()});save(source);cap=12;$('#wallet-query').value='';$('#bp-sort').value='recent';list();track('pass_created','copy')}
    fill({...row.ticket,triptitle:row.title,plan:row.plan},row.id);
    $('.bp-wrap').classList.add('viewing');
    $('#wallet-tools').innerHTML=`<div class="bp-actions"><button data-action="list">‹ Wallet</button><button data-action="share">${t('QR共有','Share QR')}</button><a href="my-trip.html?pass=${row.id}&amp;place=${encodeURIComponent(row.ticket.to)}&amp;lang=${t('ja','en')}#planner">${t('旅行計画','Trip plan')}</a><button data-action="edit">${t('編集','Edit')}</button><button data-action="copy">${t('複製','Duplicate')}</button><button data-action="delete" style="color:#842040">${t('削除','Delete')}</button></div>`;
@@ -343,13 +345,13 @@ function mount(panel,trips){
  };
  fill();list();
  const q=new URLSearchParams(location.search),plan=trips.findIndex(x=>x.id===q.get('plan'));
- if(themes.some(x=>x[0]===q.get('theme')))fill({color:q.get('theme')}); if(plan>=0){$('#bp-plans').value=plan;$('#bp-plans').dispatchEvent(new Event('change'))}
- else if(places.has(q.get('place')))fill({to:q.get('place')});
+ if(themes.some(x=>x[0]===q.get('theme')))fill({color:q.get('theme')}); if(plan>=0){$('#bp-plans').value=plan;$('#bp-plans').dispatchEvent(new Event('change'));if(q.get('edition')==='memory'){f.edition.value=editions[2];render()}}
+ else if(places.has(q.get('place')))fill({to:q.get('place'),color:f.color.value,edition:q.get('edition')==='memory'?editions[2]:editions[0]});
  if(q.has('ticket'))try{const row=read().find(r=>String(r.id)===q.get('ticket'));if(row)fill({...row.ticket,triptitle:row.title,plan:row.plan},row.id)}catch{}
  form.addEventListener('resume-edit',()=>{const id=form.dataset.editing;editing=id?read().find(x=>String(x.id)===id)?.id:null;dates();render();if(editing)$('#bp-save').textContent=t('変更を保存','Update ticket')});
  document.fonts.ready.then(()=>{if(form.isConnected&&!editing&&!f.to.value)render()})
 }
-window.ToramiPass={configure,mount,valid,read,key};
+window.ToramiPass={configure,mount,valid,read,key,thumbnail:r=>ticket(r.ticket,r.id)};
 const view=document.getElementById('pass-recipient');
 if(view){
  const lang=new URLSearchParams(location.search).get('lang')==='en'?'en':'ja';

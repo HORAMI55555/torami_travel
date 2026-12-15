@@ -34,7 +34,7 @@ async function zip(entries){let chunks=[],central=[],offset=0;for(const [name,bl
 const desk=document.createElement('details');
 desk.className='jc jc-panel';desk.id='release-desk';
 desk.innerHTML=`<summary>Publication Studio　／　データ編集・公開前チェック</summary>
-<p>この画面の編集はブラウザ内だけです。既存の国・旅行記フォームとは別に、公開済みファイルから1件ずつ差分を作成します。未公開の写真や個人情報は登録しないでください。</p>
+<p>この画面の編集はブラウザ内だけです。既存の国・旅行記フォームとは別に、公開用の差分を検証して一覧に追加し、最後に一つのZIPにまとめてください。一覧はページ移動で消えます。未公開の写真や個人情報は登録しないでください。</p>
 <div class="jc-grid"><label>データ<select id="ds-type"></select></label><label>対象<select id="ds-row"></select></label><label>公開区分<select id="ds-state"><option>下書き</option><option>公開保留</option><option>公開用</option></select></label></div>
 <label>絞り込み <input type="search" placeholder="名称・ID" id="ds-search"></label>
 <details id="ds-photo"><summary>公開許可を得た写真を追加</summary><p>位置情報を除いたWebPとして保存します。下書きJSONには画像が含まれません。元画像も保管してください。</p>
@@ -42,7 +42,7 @@ desk.innerHTML=`<summary>Publication Studio　／　データ編集・公開前�
 <details><summary>登録項目と公開チェック</summary><p>国の旅費は1日単価と定義・通貨・出典・確認日をセットで登録。個別の実費は別に保存してください。レビューは日英・評価内訳・良い点・注意点と利用日を確認。撮影場所は公開できる範囲で説明欄へ。本人以外の氏名、連絡先、予約番号、鍵、個人用メモを入力しないでください。外部URLは自分で開いて確認してください。</p>
 <label>選択中の項目をJSONから読み込む<input type="file" id="ds-json" accept=".json"></label></details>
 <div id="ds-fields" class="jc-grid"></div><details><summary>上級編集 · JSON</summary><label>日英データ · JSON<textarea id="ds-editor" rows="13" style="width:100%;font:16px/1.5 monospace"></textarea></label></details>
-<div class="jc-line"><button id="ds-preview">検証・差分を見る</button><button id="ds-draft">下書き保存</button><label>下書き再開<input id="ds-file" type="file" accept=".json"></label><button class="precious" id="ds-package" disabled>公開用 ZIP</button></div>
+<div class="jc-line"><button id="ds-preview">検証・差分を見る</button><button id="ds-draft">下書き保存</button><label>下書き再開<input id="ds-file" type="file" accept=".json"></label><button id="ds-stage" disabled>一覧に追加</button><button id="ds-package" disabled>この1件だけ出力</button></div><ol id="ds-list"></ol><div><button class="precious" id="ds-batch" disabled>一覧をまとめて出力</button></div>
 <p role="status" id="ds-msg"></p><div id="ds-view"></div><pre style="white-space:pre-wrap;overflow-wrap:anywhere" id="ds-diff"></pre>`;
 $('studio-status').after(desk);
 const kinds=[
@@ -53,7 +53,7 @@ const kinds=[
 ];
 const typ=$('ds-type'),row=$('ds-row'),status=$('ds-state'),editor=$('ds-editor'),msg=$('ds-msg'),pkg=$('ds-package'),dump=x=>JSON.stringify(x,null,2);
 const config=()=>kinds[typ.selectedIndex],rows=()=>{const [,,key,part]=config();return part?window[key][part]:window[key]};
-function clear(){pkg.disabled=true;$('ds-diff').textContent=msg.textContent=$('ds-view').textContent=''}
+function clear(){$('ds-stage').disabled=pkg.disabled=true;$('ds-diff').textContent=msg.textContent=$('ds-view').textContent=''}
 let photo=null;
 const entry=$('ds-fields');
 function fillFields(){
@@ -188,22 +188,77 @@ $('ds-preview').onclick=async()=>{
  if(input!==[typ.value,row.value,editor.value,status.value].join('\n'))return;
  $('ds-diff').textContent=changes.map(k=>k+'\\n− '+dump(before?.[k])+'\\n＋ '+dump(x[k])).join('\\n').replaceAll('\\n','\n');
  $('ds-view').innerHTML=`<article class="jc-tile"><strong>${esc(x.name?.ja||x.label||x.title||x.ja)}</strong><p>${esc(x.review?.ja||x.lineJa||x.definition||x.value)}</p>${paths.size?'<img style="max-width:190px" src="'+esc([...paths][0])+'">':''}</article>`;
- pkg.disabled=status.selectedIndex!==2;msg.textContent='検証済み · '+changes.length+'項目 / '+status.value+'（外部URLは形式のみ）';
+ stage.disabled=status.selectedIndex!==2;pkg.disabled=stage.disabled||queue.size>0;msg.textContent='検証済み · '+changes.length+'項目 / '+status.value+'（外部URLは形式のみ）';
  }catch(e){msg.textContent=e.message}
 };
-pkg.onclick=async()=>{
+// One public snapshot per source. Do not run fetched code.
+const originals=new Map(kinds.map(([,file,key])=>[file,JSON.stringify(window[key])]));
+const queue=new Map(),stage=$('ds-stage'),batch=$('ds-batch');
+let writing=false,revision=0;
+async function checkSource(file,key){
+ const response=await fetch('data/'+file+'.js',{cache:'no-store'});
+ const prefix='window.'+key;
+ const source=(await response.text()).replace(/^(?:\s*\/\/[^\n]*\n)*/,'').trim();
+ if(!response.ok||!source.startsWith(prefix)||!/^ *\=/.test(source.slice(prefix.length)))fail('公開中のデータを確認できません');
+ const remote=JSON.parse(source.slice(source.indexOf('=')+1).trim().replace(/;$/,''));
+ if(JSON.stringify(remote)!==originals.get(file))fail('競合 · '+file+' が更新されました。変更を控え、最新データを読み直してください。');
+}
+function pending(){
+ if(stage.disabled||status.selectedIndex!==2)fail('公開用の差分を先に検証してください');
+ const [,file,key,part]=config(),{x,paths,changes,before}=inspect(),i=Number(row.value);
+ const id=JSON.stringify([file,part,i,x.id||x.url||x.title]);
+ if(queue.has(id))fail('同じ項目が既にあります。差し替える場合は一覧から一度外してください');
+ return {id,file,key,part,i,x,changes,before:JSON.stringify(before),image:photo&&paths.has(photo.src)?photo:null}
+}
+function review(){
+ revision++;
+ const list=$('ds-list');list.replaceChildren();
+ for(const [id,v] of queue){
+  const item=document.createElement('li'),remove=document.createElement('button');
+  item.textContent=v.file+' / '+(v.x.id||v.x.title||v.x.url)+' · '+v.changes.join('、')+' ';
+  remove.textContent='一覧から外す';remove.onclick=()=>{queue.delete(id);review()};item.append(remove);list.append(item)
+ }
+ batch.disabled=!queue.size;batch.textContent='一覧の '+queue.size+' 件をまとめてZIPに保存';
+ pkg.disabled=queue.size>0||stage.disabled;
+}
+stage.onclick=()=>{
  try{
- if(pkg.disabled||status.selectedIndex!==2)return;
- if(!confirm('公開許可と画像・自由入力の確認は済みましたか？'))return;const [,file,key,part]=config(),{x,paths}=inspect(),out=structuredClone(window[key]),arr=part?out[part]:out;
- if(row.value==='-1')arr.push(x);else arr[Number(row.value)]=x;
- if(key==='TORAMI_ALBUMS'&&out.some(v=>!v.published))fail('未公開アルバムは別ファイルで管理してください');
- if(part==='items'&&out.items.some(v=>v.publication!=='public'))fail('未公開レビューの混入を確認してください');
- if(part==='destinations'&&out.diaries.some(v=>!v.published))fail('未公開旅行記の混入を確認してください');
- const code='window.'+key+'='+JSON.stringify(out)+';\n';
- dl('torami-'+file+'.zip',await zip([['data/'+file+'.js',new Blob([code])],...(photo&&paths.has(photo.src)?[[photo.src,photo.blob]]:[])]))
+  const entry=pending();queue.set(entry.id,entry);review();clear();
+  msg.textContent='一覧に追加しました。別の項目も同じ手順で追加できます。';
  }catch(e){msg.textContent=e.message}
 };
-
-
-$('export-content').onclick=async()=>{const button=$('export-content');button.disabled=true;try{if(!confirm('公開日記だけを出力します。下書きは別に保管し、公開中の日記の取り下げや個人情報の有無を確認してください。'))return;const js='window.TORAMI_DATA='+JSON.stringify({...data,diaries:data.diaries.filter(x=>x.published)},null,2)+';\n',entries=[['data/content.js',new Blob([js],{type:'text/javascript'})]];const used=new Set(data.diaries.filter(x=>x.published).flatMap(s=>s.photos.map(p=>p.src)));for(const [name,file] of files)if(used.has(name))entries.push([name,file]);const blob=await zip(entries),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='torami-content-update.zip';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),20000);dirty=false;note('更新用ZIPを作成しました。ダウンロードできたことを確認し、中のdataとassetsをGitHubの同じ場所へ追加・上書きしてください。');}catch{note('書き出せませんでした。この画面を閉じず、もう一度お試しください。')}finally{button.disabled=false}};window.addEventListener('beforeunload',e=>{if(dirty||files.size){e.preventDefault();e.returnValue=''}});options();showCountry();
+async function writeBatch(single){
+ if(writing)return;
+ writing=true;
+ try{
+  const pendingEdits=single?[pending()]:Array.from(queue.values()),version=revision;
+  if(!pendingEdits.length||!confirm((single?'この1件':'一覧の'+queue.size+'件だけ')+'を出力します。写真の公開許可・入力内容を確認しましたか？'))return;
+  const sources=new Map(),entries=new Map();
+  for(const {file,key,part,i,x,before,image} of pendingEdits){
+   if(!sources.has(file)){
+    await checkSource(file,key);
+    sources.set(file,{key,out:JSON.parse(originals.get(file))})
+   }
+   const {out}=sources.get(file),arr=part?out[part]:out;
+   if(before!==JSON.stringify(arr[i])||arr.some((v,j)=>i!==j&&(x.id?v.id===x.id:x.url&&x.url===v.url)))fail('同じデータへの変更が重複しています');
+   if(i===-1)arr.push(x);else arr[i]=x;
+   if(image){
+    if(entries.has(image.src))fail('同じ写真パスが複数あります');
+    entries.set(image.src,image.blob)
+   }
+  }
+  for(const [file,{key,out}] of sources){
+   if(key==='TORAMI_ALBUMS'&&out.some(v=>!v.published)||key==='TORAMI_TRAVEL_REVIEWS'&&out.items.some(v=>v.publication!=='public')||key==='TORAMI_DATA'&&out.diaries.some(v=>!v.published))fail('公開対象外のデータを確認してください');
+   entries.set('data/'+file+'.js',new Blob(['window.'+key+'='+JSON.stringify(out)+';\n']))
+  }
+  const blob=await zip([...entries]);
+  if(version!==revision||single&&(stage.disabled||editor.value.trim()===''||JSON.stringify(inspect().x)!==JSON.stringify(pendingEdits[0].x)))fail('編集中に変更されました。再度確認してください');
+  if(sources.has('content')&&dirty)fail('別フォームにも編集があります。別々の content.js を重ねて上書きしないでください');
+  dl('torami-'+(single?pendingEdits[0].file:'publication')+'.zip',blob);
+  msg.textContent='出力しました。ファイル全体を含むため、同じデータには最後にまとめたZIPだけを使い、反映後にページを再読み込みしてください。'
+ }catch(e){msg.textContent=e.message}finally{writing=false}
+}
+pkg.onclick=()=>writeBatch(true);
+batch.onclick=()=>writeBatch(false);
+$('export-content').onclick=async()=>{const button=$('export-content');button.disabled=true;try{if([...queue.values()].some(v=>v.file==="content"))return note("一覧に国の編集があります。別々のZIPを重ねないでください");await checkSource("content","TORAMI_DATA");if(!confirm('公開日記だけを出力します。下書きは別に保管し、公開中の日記の取り下げや個人情報の有無を確認してください。'))return;const js='window.TORAMI_DATA='+JSON.stringify({...data,diaries:data.diaries.filter(x=>x.published)},null,2)+';\n',entries=[['data/content.js',new Blob([js],{type:'text/javascript'})]];const used=new Set(data.diaries.filter(x=>x.published).flatMap(s=>s.photos.map(p=>p.src)));for(const [name,file] of files)if(used.has(name))entries.push([name,file]);const blob=await zip(entries),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='torami-content-update.zip';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),20000);dirty=false;note('更新用ZIPを作成しました。ダウンロードできたことを確認し、中のdataとassetsをGitHubの同じ場所へ追加・上書きしてください。');}catch(e){note(e.message+" "+'書き出せませんでした。この画面を閉じず、もう一度お試しください。')}finally{button.disabled=false}};window.addEventListener('beforeunload',e=>{if(dirty||files.size||queue.size){e.preventDefault();e.returnValue=''}});options();showCountry();
 })();

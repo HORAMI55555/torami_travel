@@ -641,6 +641,48 @@ function bind(){
  layoutFooter();compactFooter.addEventListener('change',layoutFooter);
  bindContact();
  const t=F.t;
+ const icon=window.jewelIcon=signatureIcon;
+ function signatureIcon(k){return `<svg width="21" height="21" class="atelier-icon" aria-hidden="true"><use href="assets/atelier.svg#${k}"/></svg>`}
+ window.jewelPulse=(kind,el)=>{
+   if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+   document.getElementById('jewel-pulse')?.remove();
+   const b=el?.getBoundingClientRect(),pulse=document.createElement('i');
+   pulse.id='jewel-pulse';pulse.className=kind;pulse.setAttribute('aria-hidden','true');pulse.innerHTML=icon(kind==='stamp'?'passport':'dream');
+   if(b&&b.width&&b.y>55&&b.y<innerHeight-10){pulse.style.left=Math.min(innerWidth-50,Math.max(6,b.x+b.width/2-22))+'px';pulse.style.top=Math.max(56,b.y-28)+'px'}
+   document.body.append(pulse);setTimeout(()=>pulse.remove(),520)
+ };
+ 
+ let openingDesk=false;
+ async function concierge(){
+  if(openingDesk||document.getElementById('jewel-desk')||document.querySelector('dialog[open]'))return;
+  openingDesk=true;
+  try{
+   const {openDesk,catalogue}=await import('./concierge.js');
+   openDesk({t,track,find:raw=>catalogue(raw,t,all.length?q=>matchingContent(q,'All','','all','desk'):null)})
+  }catch{location.href='destinations.html?lang='+t('ja','en')+'#directory-form'}finally{openingDesk=false}
+ }
+ const lens=document.querySelector('.nav-search');
+ if(lens){
+  lens.setAttribute('aria-label',t('検索・コンシェルジュ','Search and concierge'));
+  lens.setAttribute('aria-haspopup','dialog');
+  lens.onclick=e=>{e.preventDefault();concierge()}
+ }
+ document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();concierge()}});
+
+ if(lens)lens.innerHTML=icon('search');
+ document.querySelectorAll('#site-nav a').forEach(a=>{
+  const key=({'index.html':'home','destinations.html':'explore','discover.html':'dream','my-trip.html':'bag','diary.html':'camera','boutique.html':'shop','reviews.html':'board','contact.html':'bell'})[a.pathname.split('/').pop()];
+  if(key)a.insertAdjacentHTML('afterbegin',icon(key))
+ });
+ if(page==='home'){
+  document.querySelectorAll('.aurora-quick img').forEach((el,i)=>el.outerHTML=icon(['map','explore','dream','gacha'][i]||'explore'));
+  document.querySelector('.atlas-search label span')?.replaceChildren();
+  const search=document.querySelector('.atlas-search label span');if(search)search.innerHTML=icon('bell');
+  document.querySelector('#main')?.insertAdjacentHTML('beforeend',`<nav class="jc atelier-end"><a class="jc-btn" href="destinations.html?lang=${t('ja','en')}#dream">${icon('dream')} Dream Atelier</a><button id="ask-desk">${icon('bell')} Jewel Concierge</button></nav>`);
+  document.querySelector('#ask-desk').onclick=concierge
+ }
+ if(page==='privacy')document.querySelector('main')?.insertAdjacentHTML('beforeend',`<section data-no-translate class="jc jc-panel"><h2>Jewel Atelier</h2>${t('星座とポストカードはブラウザ内で作成します。端末写真はアップロードせず、再読み込みで編集内容は失われます。検索語、訪問国一覧、写真、メッセージを解析には送りません。画像保存の前にプレビューをご確認ください。','Constellations and postcards are made in your browser. Device photos are not uploaded and edits are lost on reload. Search text, your list of visited countries, photos and messages are excluded from analytics. Review your image before saving.')}</section>`);
+ 
  let hideNotice;
  const mast=document.querySelector('.site-header');
  const shade=()=>mast?.classList.toggle('reading',scrollY>5);
@@ -657,7 +699,7 @@ function bind(){
   if(story&&play){
    document.querySelector('.aurora-atlas')?.insertAdjacentHTML('afterend',`<details class="jc wayfinder"><summary>${t('TORAMIの楽しみ方','Start exploring')}</summary><div class="jc-line"><a href="destinations.html#match">${t('条件から探す','Find my match')}</a><a href="travel-boards${t('','-en')}.html" >${t('憧れを集める','Collect ideas')}</a><a href="my-trip.html#planner">${t('旅を計画する','Plan')}</a><a href="discover.html">${t('遊ぶ','Play')}</a><a href="visited-countries-map${t('','-en')}.html" >${t('訪問先を記録','Remember')}</a></div></details>`);
    story.before(play);const heading=play.querySelector('h2');if(heading?.textContent==='Discover')heading.textContent='Play & Explore';
-   play.insertAdjacentHTML('beforebegin',`<section class="jc jc-banner"><div aria-hidden="true" class="jc-foil"><b class="precious">TORAMI</b>BOARDING PASS<i></i></div><div><h2>Your Journey Awaits</h2><p>${t('まだ日付のない旅も、あなただけの一枚に。','A keepsake for your next adventure, even before you set a date.')}</p><a class="jc-btn precious" href="my-trip.html#boarding-pass">${t('記念搭乗券を作る','Create a boarding pass')} →</a></div></section>`)
+   play.insertAdjacentHTML('beforebegin',`<section class="jc jc-banner"><img class="real-ticket" alt="Dream Ticket" loading="lazy" src="assets/social/pass-aquamarine.webp"><div><h2>Your Journey Awaits</h2><p>${t('まだ日付のない旅も、あなただけの一枚に。','A keepsake for your next adventure, even before you set a date.')}</p><a class="jc-btn precious" href="my-trip.html#boarding-pass">${t('記念搭乗券を作る','Create a boarding pass')} →</a></div></section>`)
   }
   document.querySelector('.jc-banner .jc-btn')?.insertAdjacentHTML('afterend',` <a href="boarding-pass-maker${t('','-en')}.html" >${t('作り方と共有方法','How it works')}</a>`);
   reviews?.insertAdjacentHTML('afterend',`<section class="jc jc-banner"><img alt="" loading="lazy" src="assets/img/boutique/cover-aquamarine.webp"><div><h2>TORAMI Boutique</h2><p>${t('旅のアイデアを、手帳の最初のページへ。','Give your travel ideas a place on paper.')}</p><a class="jc-btn" href="boutique.html">${t('コレクションを見る','View collection')} →</a></div></section>`)
@@ -672,6 +714,10 @@ function bind(){
  
  window.journeyPlay?.({page,all,by,href,t:F.t,esc,drops,updateGachaCount,dailyJewel,track});
  window.JewelExplore?.({all,by,photo,esc,F,href,track,root,page,Q,drops,notice,filterDirectory,searchKey});
+ if(page==='home'){
+  const target=document.querySelector('#world-feed .section-heading')||document.querySelector('#world-feed h2')||document.querySelector('.wayfinder');
+  target?.insertAdjacentHTML('afterend',`<a class="dream-link" href="destinations.html?lang=${t('ja','en')}#dream">${icon('dream')} Dream Atelier · ${t('気持ちから旅を選ぶ','Find a trip by feeling')} →</a>`)
+ }
  if(page==='home'&&window.IntersectionObserver)motionAndImpressions();
  const back=document.querySelector('.nav-back');
  if(back&&document.referrer){try{const from=new URL(document.referrer),base=new URL('.',document.baseURI);if(from.origin===base.origin&&from.pathname.startsWith(base.pathname)&&from.pathname!==location.pathname){
@@ -685,7 +731,7 @@ function bind(){
  document.addEventListener('focusin',e=>{if(!navEl.contains(e.target)&&e.target!==menu)dismiss()});
  menu.onclick=()=>{let on=menu.getAttribute('aria-expanded')!=='true';menu.setAttribute('aria-expanded',String(on));menu.setAttribute('aria-label',on?'メニューを閉じる':'メニューを開く');navEl.classList.toggle('open',on);lockMenu(on);if(on)navEl.querySelector('[aria-current=page],a')?.focus()};document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(navEl.classList.contains('open')){dismiss();menu.focus()}menu.setAttribute('aria-expanded','false');navEl.classList.remove('open');document.getElementById('more-modes')?.setAttribute('hidden','');document.getElementById('more-modes-toggle')?.setAttribute('aria-expanded','false')}});const dialog=document.getElementById('travel-dialog');dialog.querySelector('.dialog-close').onclick=closeDialog;dialog.onclick=e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeDialog()}};dialog.addEventListener('close',()=>lastTrigger?.focus());
 root.addEventListener('click',e=>{const b=e.target.closest('[data-save]');if(b){let id=b.dataset.save;if(!toggleFavorite(id)){notice(t('保存できませんでした','Storage unavailable'));return}
- const savedNow=favorites.includes(id);notice(savedNow?t('保存しました','Saved'):t('保存を解除しました','Removed'),()=>{if(favorites.includes(id)===savedNow){const other=[...document.querySelectorAll('[data-save]')].find(el=>el.dataset.save===id);if(other)other.click();else toggleFavorite(id)}});document.querySelectorAll(`[data-save="${id}"]`).forEach(x=>{const on=favorites.includes(id);x.setAttribute('aria-pressed',String(on));x.classList.toggle('saved',on);x.textContent=x.classList.contains('heart')?(on?'♥':'♡'):(on?F.t('♥ 保存済み','♥ Saved'):F.t('♡ この旅先を保存','♡ Save destination'))});if(page==='gacha')updateGachaCount();if(page==='destinations'&&document.getElementById('country-collection').value==='saved')filterDirectory();}const s=e.target.closest('[data-story]');if(s)openStory(s.dataset.story,s);const a=e.target.closest('a');if(a?.href.includes('instagram.com')&&!a.dataset.action)track('instagram');if(a?.getAttribute('href')?.startsWith('country-'))track('destination_link');});
+ const savedNow=favorites.includes(id);if(savedNow){window.jewelPulse('save',b);if(b.closest('#dream'))track('dream_atelier_save')}notice(savedNow?t('保存しました','Saved'):t('保存を解除しました','Removed'),()=>{if(favorites.includes(id)===savedNow){const other=[...document.querySelectorAll('[data-save]')].find(el=>el.dataset.save===id);if(other)other.click();else toggleFavorite(id)}});document.querySelectorAll(`[data-save="${id}"]`).forEach(x=>{const on=favorites.includes(id);x.setAttribute('aria-pressed',String(on));x.classList.toggle('saved',on);if(x.closest('#dream')){x.innerHTML=icon('heart')+' '+(on?t('保存済み','Saved'):t('保存','Save'));return}x.textContent=x.classList.contains('heart')?(on?'♥':'♡'):(on?F.t('♥ 保存済み','♥ Saved'):F.t('♡ この旅先を保存','♡ Save destination'))});if(page==='gacha')updateGachaCount();if(page==='destinations'&&document.getElementById('country-collection').value==='saved')filterDirectory();}const s=e.target.closest('[data-story]');if(s)openStory(s.dataset.story,s);const a=e.target.closest('a');if(a?.href.includes('instagram.com')&&!a.dataset.action)track('instagram');if(a?.getAttribute('href')?.startsWith('country-'))track('destination_link');});
 const entryEvent={contact:'contact_view',country:'destination_view',city:'city_view',boutique:'boutique_view','travel-planner':'planner_cover_preview',home:'home_view'}[page];
 if(entryEvent&&window.IntersectionObserver){
  const el=document.querySelector('#main');
@@ -837,6 +883,7 @@ function matchingContent(query,region,theme,collection,suggest=false){
    if(normalize([drop.id,drop.en,drop.ja].join(' ')).includes(q))rows.push({type:'Travel Drops',title:t(drop.ja,drop.en),url:dropUrl(drop)})
  }
  for(const [id,en,ja] of themes)if(!theme&&region==='All'&&collection==='all'&&normalize(en+' '+ja).includes(q))rows.push({type:t('テーマ','Theme'),title:t(ja,en),url:'destinations.html?theme='+id});
+ if(suggest==='desk')return rows;
  if(!rows.length)return '';
  rows.sort((a,b)=>a.title.localeCompare(b.title,t('ja','en')));
  const row=r=>`<a data-match-kind="${esc(r.type)}" href="${esc(r.url)}"><small>${esc(r.type)}</small><strong>${esc(r.title)}</strong><span aria-hidden="true">↗</span></a>`;
