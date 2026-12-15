@@ -9,7 +9,7 @@ window.JourneyStudio=({t,esc,all,by,href,state,save,track,fav,drops,dropUrl,citi
  const field=(k,l,v='',type='text',attrs='')=>`<label>${l}<input type="${type}" name="${k}" value="${esc(v)}" ${attrs}></label>`;
  const sel=(k,l,a,v)=>`<label>${l}<select name="${k}">${opt(a,v)}</select></label>`;
  const tone=v=>sel('color',t('宝石色','Jewel'),colors.map((n,i)=>[i,n]),v);
- const btn=(k,l,s='')=>`<button type="button" class="${s}" data-op="${esc(k)}" ${k.startsWith('up:')?'aria-label="'+t('上へ移動','Move up')+'"':k.startsWith('down:')?'aria-label="'+t('下へ移動','Move down')+'"':''}>${l}</button>`;
+ const btn=(k,l,s='')=>`<button type="button" class="${s}" data-op="${esc(k)}" ${k.startsWith('up:')?'aria-label="'+t('上へ移動','Move up')+'"':k.startsWith('down:')?'aria-label="'+t('下へ移動','Move down')+'"':''}>${esc(l)}</button>`;
  const send=`<button class="precious">${t('保存','Save')}</button>`;
  const fields=f=>Object.fromEntries(new FormData(f)),uid=()=>crypto.randomUUID();
  const link=(id,label)=>`<a class="jc-btn" href="my-trip.html?place=${encodeURIComponent(id)}#boarding-pass">${label}</a>`;
@@ -32,23 +32,25 @@ window.JourneyStudio=({t,esc,all,by,href,state,save,track,fav,drops,dropUrl,citi
   let p=plans.find(x=>x.id===target);
   if(!p){
    const old=plans.find(x=>(source&&extras(x.id).source===source)||(row?.plan&&x.id===row.plan));
-   if(old){selectTrip(old.id);return}
+   if(old&&!board){selectTrip(old.id);return}
    if(!confirm(t('新しい旅行計画を作りますか？','Create a new plan?')))return;
    p={id:uid(),title:(row?.title||title).slice(0,100),country:ids[0]?.split('~')[0]||'',start:row?.ticket?.start||'',end:row?.ticket?.end||'',costs:{},days:[],packing:[]};plans.push(p);
    extras(p.id).source=source||'';
   }
+  if(target&&board&&!confirm(t('未追加の項目だけを追加しますか？','Add only the missing items?')))return;
   const ext=extras(p.id);
   ext.places=[...new Set(ext.places.concat(ids))].filter(id=>id!==p.country);
   const ref=(window.TORAMI_TRAVEL_REVIEWS?.items||[]).find(x=>'review:'+x.id===q.get('item')&&x.publication==='public');
-  if(board){const ids=boards.find(x=>x.id===board)?.items||[];ext.reviews=[...new Set([...(ext.reviews||[]),...ids.filter(x=>x.startsWith('review:')).map(x=>x.slice(7))])]}
+  if(board){const ids=boards.find(x=>x.id===board)?.items||[];ext.references=[...new Set([...(ext.references||[]),...ids.filter(id=>!id.startsWith('place:')&&!id.startsWith('review:')&&items.has(id))])];ext.reviews=[...new Set([...(ext.reviews||[]),...ids.filter(x=>x.startsWith('review:')).map(x=>x.slice(7))])]}
   if(ref&&!board)ext.reviews=[...new Set([...(ext.reviews||[]),ref.id])];
   if(row){ext.tickets=[...new Set([...(ext.tickets||[]),String(row.id)])]}
   if(board&&!ext.boards.includes(board))ext.boards.push(board);
   if(ok()){if(!target)track('plan_created');selectTrip(p.id)}
  }
+ const items=new Map();
  if(tab===2){
   host.prepend(box);
-  const items=new Map(),add=(id,d,label,src,url)=>{if(d)items.set(id,{id,d,label,src:src||'assets/img/'+d.image,url:url||href(d)})};
+  const add=(id,d,label,src,url)=>{if(d)items.set(id,{id,d,label,src:src||'assets/img/'+d.image,url:url||href(d)})};
   for(const d of all)add('place:'+d.id,d,name(d));
   for(const [id] of dests.slice(all.length)){const d=by(id);add('place:'+id,d,name(d))}
   const saved=new Set(fav().map(id=>'place:'+id));
@@ -63,39 +65,94 @@ window.JourneyStudio=({t,esc,all,by,href,state,save,track,fav,drops,dropUrl,citi
    const [k,id]=ref.split('/'),d=by(id),dd=drops.get(k.slice(5));add('edit:'+ref,d,dd?t(dd.ja,dd.en):k,null,dd&&dropUrl(dd));if(state.editIds.includes(ref))saved.add('edit:'+ref)
   }
   const incoming=q.get('item')||'place:'+q.get('place');if(items.has(incoming))saved.add(incoming);
-  let current=boards.find(x=>x.id===q.get('board'))?.id||boards[0]?.id,search='';
+  let current=q.get('board')||history.state?.collection,editing=false,work,filter='',sort='manual';
+  const missing=t('現在表示できません','Currently unavailable');
+  const photo=(c)=>c?.src?`<img loading="lazy" alt="" src="${esc(c.src)}">`:'';
+  const catalog=b=>[...new Set([b.cover,...b.items])].filter(id=>b.items.includes(id)).map(id=>items.get(id)).filter(Boolean);
+  const cover=b=>`<span class="collage">${catalog(b).slice(0,4).map(photo).join('')||'<b>◇</b>'}</span>`;
+  const go=id=>{
+   editing=false;current=id;filter='';sort='manual';
+   const u=new URL(location.href);u.searchParams.delete('board');
+   history.replaceState({...history.state,collection:id},'',u);draw();box.scrollIntoView({block:'start'})
+  };
+  const sync=()=>{if($('#board-info'))Object.assign(work,fields($('#board-info')))};
   function draw(){
-   const a=boards.find(b=>b.id===current);
-   box.innerHTML=`<h2>Travel Boards</h2><div class="jc-line">${btn('new',t('＋ ボードを作る','＋ New board'),'precious')}<a href="destinations.html">Explore →</a></div>
-   <input id="board-filter" type="search" aria-label="Search boards" placeholder="${t('ボードや旅先を検索','Search boards and places')}" value="${esc(search)}">
-   <div class="board-grid">${boards.map((b,i)=>{const cells=[...new Set([...(b.items.includes(b.cover)?[b.cover]:[]),...b.items])].map(id=>items.get(id)).filter(Boolean).slice(0,4);
-    return `<button class="board-cover" style="--tone:${tones[b.color]}" aria-pressed="${b===a}" data-op="open:${i}"><span>${cells.map(c=>`<img src="${esc(c.src)}" loading="lazy" alt="">`).join('')}</span>${esc(b.title)} · ${b.items.length}</button>`}).join('')}</div>
-   <form id="board-info" data-board="${a?boards.indexOf(a):-1}"><div class="jc-grid">${field('title',t('ボード名','Board name'),a?.title,'text','required maxlength=60')}${field('note',t('説明','Description'),a?.note,'text','maxlength=180')}${tone(a?.color)}
-   ${a?sel('cover',t('表紙の1枚目','Lead image'),[['','Auto'],...a.items.map(id=>[id,items.get(id)?.label])],a.cover):''}</div>${send}</form>
-   ${a?`<div class="jc-line">${btn('copy',t('複製','Copy'))}${btn('up','↑')+btn('down','↓')+btn('delete',t('削除','Delete'))}</div>
-   ${saved.size?`<form id="board-add">${sel('item',t('保存したもの・選んだ旅先','Saved and selected items'),[...saved].filter(x=>items.has(x)).map(id=>[id,items.get(id).label]),incoming)}<button class="precious">${t('このボードに追加','Add to this board')}</button></form>`:t('旅先のハートを押すと、ここから追加できます。','Save a destination first.')}
-   <div class="jc-grid">${a.items.map((id,i)=>{let c=items.get(id);if(!c)return '';return `<article class="jc-tile"><img class="jb-photo" loading="lazy" src="${esc(c.src)}" alt=""><a href="${esc(c.url)}">${esc(c.label)}</a><div class="jc-line">${btn('prev:'+i,'↑')+btn('next:'+i,'↓')+btn('remove:'+i,t('外す','Remove'))}${link(c.d.id,t('搭乗券','Ticket'))}</div>${boards.length>1?sel('target',t('他のボード','Another board'),boards.filter(b=>b!==a).map(b=>[b.id,b.title]))+btn('move:'+i,t('移動','Move'))+btn('also:'+i,t('両方に保存','Save in both')):''}</article>`}).join('')}</div>
-   ${a.items.length?sel('addplan',t('旅行計画','Trip'),[['',t('新規','New')],...planOptions])+btn('plan',t('旅先を計画に追加','Add destinations to plan'),'precious'):''}`:''}`;
-   $('#board-filter').oninput=e=>{search=e.target.value;box.querySelectorAll('.board-cover').forEach((el,i)=>{const b=boards[i];el.hidden=![b.title,b.note,...b.items.map(k=>items.get(k)?.label)].join(' ').toLowerCase().includes(search.toLowerCase())})};
-   $('#board-filter').dispatchEvent(new Event('input'));
-   $('#board-info').onsubmit=e=>{e.preventDefault();const v=fields(e.target);if(!v.title.trim())return;
-    if(a)Object.assign(a,v);else{current=uid();boards.unshift({...v,id:current,items:[]})}
-    if(ok()){if(!a)track('board_created');draw();notice(t('保存しました','Saved'))}};
-   if($('#board-add'))$('#board-add').onsubmit=e=>{e.preventDefault();let k=fields(e.target).item;if(items.has(k)&&!a.items.includes(k)){a.items.push(k);if(ok()){track('board_save');draw();notice(t('追加しました','Added'))}}};
+   const real=boards.find(b=>b.id===current),a=editing?work:real;
+   box.dataset.collection=real?.id||'';
+   const head=`<p class="eyebrow">MY COLLECTION</p><h2>Travel Boards</h2>`;
+   const bar=`<input type="search" id="board-filter" value="${esc(filter)}" placeholder="${t('名前・旅先で検索','Search collection')}" aria-label="${t('検索','Search')}">`;
+   const key=id=>items.get(id)?.label||missing;
+   if(!a){
+    box.innerHTML=head+`<div class="jc-line">${bar}<a href="destinations.html">Explore ↗</a></div><div class="board-grid">${boards.map((b,i)=>`<button class="board-cover" style="--tone:${tones[b.color]}" data-op="open:${i}">${cover(b)}<strong>${esc(b.title)}</strong><small>${b.items.length} ${t('件','items')}</small></button>`).join('')}<button class="board-cover" data-op="new"><span class="collage"><b>＋</b></span><strong>${t('新規ボード','New board')}</strong></button></div>`;
+   }else if(editing){
+    box.innerHTML=`<h2>${real?t('ボードを編集','Edit board'):t('新しいボード','New board')}</h2><form id="board-info" data-board="${boards.indexOf(real)}"><div class="jc-grid">${field('title',t('ボード名','Board name'),a.title,'text','required maxlength=60')+field('note',t('説明','Description'),a.note,'text','maxlength=180')+tone(a.color)+sel('cover',t('表紙の1枚目','Lead photo'),[['',t('自動','Auto')],...a.items.map(id=>[id,key(id)])],a.cover)}</div><div class="jc-line">${send}${btn('cancel',t('キャンセル','Cancel'))}</div></form>`;
+    $('#board-info').onsubmit=e=>{
+     e.preventDefault();sync();if(!a.title.trim())return notice(t('名前を入力してください','Enter a name'));
+     if(real)Object.assign(real,a);else boards.unshift(a);
+     for(const [id,list] of transfers){const dest=boards.find(b=>b.id===id);if(dest)dest.items=[...new Set([...dest.items,...list])]}
+     if(ok()){if(!real)track('board_created');if(added)track('board_save');go(a.id);notice(t('保存しました','Saved'))}
+    }
+   }else{
+    box.innerHTML=`<div class="jc-line">${btn('list',t('‹ 一覧','‹ Collection'))}${btn('modify',t('編集','Edit'))}<details><summary>${t('管理','Manage')}</summary>${btn('copy',t('複製','Duplicate'))+btn('up','↑')+btn('down','↓')+btn('delete',t('削除','Delete'))}</details></div><h2>${esc(a.title)}</h2><p>${esc(a.note)} · ${a.items.length} ${t('件','items')}</p>${bar}${sel('sort',t('並び順','Order'),[['manual',t('保存順','Custom')],['alpha',t('名前順','Name')]],sort)}`;
+    $('[name=sort]').onchange=e=>{sort=e.target.value;draw()}
+   }
+   if(a){
+    const available=[...saved].filter(id=>items.has(id)&&!a.items.includes(id));
+    box.insertAdjacentHTML('beforeend',available.length?`<form class="jc-line" id="board-add">${sel('item',t('保存したものから','From saved'),available.map(id=>[id,key(id)]),incoming)}<button>${t('＋ 追加','＋ Add')}</button></form>`:`<a href="destinations.html">${t('Exploreで旅先を保存する','Save places in Explore')} →</a>`);
+    if($('#board-add'))$('#board-add').onsubmit=e=>{
+     e.preventDefault();const id=fields(e.target).item;if(!available.includes(id))return;
+     if(editing){sync();added=true}else if(!real)return;
+     a.items.push(id);if(!editing){if(!ok())return;track('board_save');notice(t('追加しました','Added'))}draw()
+    };
+    const rows=a.items.map((id,i)=>({id,i,c:items.get(id)}));
+    if(!editing&&sort==='alpha')rows.sort((l,r)=>key(l.id).localeCompare(key(r.id)));
+    box.insertAdjacentHTML('beforeend',`<div class="collection-tiles ${editing?'edit':''}">${rows.map(({c,id,i})=>`<article data-index="${i}">${c?`<a href="${esc(c.url)}"><span class="collage">${photo(c)}</span>${esc(c.label)}</a>`:missing}${editing?`<div class="jc-line">${btn('prev:'+i,'↑')+btn('next:'+i,'↓')+btn('remove:'+i,t('外す','Remove'))}${real&&boards.length>1?sel('target',t('他のボード','Another board'),boards.filter(b=>b!==real).map(b=>[b.id,b.title]))+btn('move:'+i,t('移動','Move'))+btn('also:'+i,t('両方に保存','Save in both')):''}</div>`:c?link(c.d.id,t('搭乗券','Ticket')):''}</article>`).join('')}</div>`);
+    if(!editing&&rows.some(x=>x.c)){
+     const linked=plans.filter(p=>studio.plans[p.id]?.boards.includes(a.id));
+     box.insertAdjacentHTML('beforeend',`<section class="jc-tile"><h3>Journey Studio</h3>${linked.map(p=>btn('visit:'+plans.indexOf(p),t('開く · ','Open · ')+p.title)).join('')}${sel('addplan',t('追加先','Add to'),[['',t('新しい旅行','New trip')],...planOptions],linked[0]?.id||'')}<div class="delta"></div></section>`);
+     const delta=()=>{
+      const p=plans.find(x=>x.id===$('[name=addplan]').value),ext=p&&studio.plans[p.id];
+      const has=({id,c})=>p&&(id.startsWith('place:')?p.country===c.d.id||ext?.places.includes(c.d.id):id.startsWith('review:')?ext?.reviews?.includes(id.slice(7)):ext?.references?.includes(id));
+      const live=rows.filter(x=>x.c),pending=live.filter(x=>!has(x));
+      $('.delta').innerHTML=`<ul>${live.map(x=>`<li>${has(x)?t('追加済み','Added'):t('未追加','New')} · ${esc(key(x.id))}</li>`).join('')}</ul>${pending.length?btn('plan',p?t('未追加分を反映','Add missing items'):t('旅行計画を作成','Create trip'),'precious'):t('すべて追加済み','Up to date')}`;
+     };
+     $('[name=addplan]').onchange=delta;delta()
+    }
+   }
+   if($('#board-filter')){
+    const apply=()=>box.querySelectorAll(a?'article[data-index]':'[data-op^="open:"]').forEach(el=>{
+     const b=a||boards[+el.dataset.op.split(':')[1]];
+     el.hidden=!(a?key(a.items[+el.dataset.index]):[b.title,b.note,...b.items.map(key)].join(' ')).toLowerCase().includes(filter.toLowerCase())
+    });
+    $('#board-filter').oninput=e=>{filter=e.target.value;apply()};apply()
+   }
    box.onclick=e=>{
     const b=e.target.closest('[data-op]');if(!b)return;const [op,n]=b.dataset.op.split(':'),i=Number(n);
-    if(op==='new'||op==='open'){current=boards[i]?.id;draw();if(op==='new')$('[name=title]').focus();return}
+    if(op==='open')return go(boards[i].id);
+    if(op==='list'||op==='cancel')return go(op==='list'?null:real?.id);
+    if(op==='modify'||op==='new'){transfers=new Map();added=false;editing=true;work=real?structuredClone(real):{id:uid(),title:'',note:'',color:0,items:[]};draw();$('[name=title]').focus();return}
     if(!a)return;
+    if(op==='visit')return selectTrip(plans[i].id);
     if(op==='plan')return makeTrip(a.items.map(x=>items.get(x)?.d.id).filter(Boolean),a.title,a.id,'board:'+a.id);
-    if(op==='delete'){if(confirm(t('ボードだけを削除しますか？','Delete this board only?')))drop(boards,boards.indexOf(a),()=>{current=boards[0]?.id;draw()});return}
-    if(op==='copy'){current=uid();boards.unshift({...structuredClone(a),id:current,title:(a.title+' · 2').slice(0,60)})}
-    if(['up','down'].includes(op))move(boards,boards.indexOf(a),op==='up'?-1:1);
+    if(op==='delete'){if(confirm(t('ボードだけを削除しますか？','Delete only this board?')))drop(boards,boards.indexOf(a),()=>go(null));return}
+    if(op==='copy'){const id=uid();boards.unshift({...structuredClone(a),id,title:(a.title+' · 2').slice(0,60)});if(ok())go(id);return}
+    if(['up','down'].includes(op)){move(boards,boards.indexOf(a),op==='up'?-1:1);if(ok())go(null);return}
+    if(!editing)return;
+    sync();
     if(['prev','next'].includes(op))move(a.items,i,op==='prev'?-1:1);
-    if(op==='remove')return drop(a.items,i,draw);
-    if(['move','also'].includes(op)){const target=boards.find(x=>x.id===b.closest('article').querySelector('select').value);if(!target.items.includes(a.items[i]))target.items.push(a.items[i]);if(op==='move')a.items.splice(i,1)}
-    if(!a.items.includes(a.cover))a.cover='';if(ok())draw()
+    if(op==='remove')a.items.splice(i,1);
+    if(['move','also'].includes(op)){
+     const id=b.closest('article').querySelector('select').value;
+     transfers.set(id,[...(transfers.get(id)||[]),a.items[i]]);added=true;
+     if(op==='move')a.items.splice(i,1);notice(t('保存すると反映されます','Pending until you save'))
+    }
+    if(!a.items.includes(a.cover))a.cover='';draw()
    }
   }
+  let transfers=new Map(),added=false;
+  box.addEventListener('error',e=>{if(e.target.matches('img'))e.target.replaceWith(document.createTextNode('◇'))},true);
+  box.addEventListener('draft',e=>{sync();e.detail.boardDraft={work,transfers:[...transfers],added}});
+  box.addEventListener('resume',e=>{if(editing&&e.detail?.work){work=e.detail.work;transfers=new Map(e.detail.transfers);added=e.detail.added;draw()}});
   draw();return
  }
 
@@ -110,16 +167,36 @@ window.JourneyStudio=({t,esc,all,by,href,state,save,track,fav,drops,dropUrl,citi
   <div class="jc-grid">${plans.map((r,i)=>`<article class="jc-tile"><small>${tripState(r)} · ${esc(r.start)} – ${esc(r.end)}</small><h4>${esc(r.title)}</h4>${esc(name(by(r.country)))} · ${t('準備','Packed')} ${prep(r)}<br>${btn('select:'+i,t('開く','Open'),r===p?'precious':'')}</article>`).join('')}</div>`;
   on('[data-op=add]',()=>makeTrip([place],name(by(place)),null,fromTicket?'pass:'+from:'via:'+(q.get('item')||place),fromTicket));
   box.querySelectorAll('[data-op^="select:"]').forEach(b=>b.onclick=()=>selectTrip(plans[+b.dataset.op.split(':')[1]].id));
-  if(!p)return;
-  const f=host.querySelector('#planner-form'),hub=document.createElement('section');
+  const f=host.querySelector('#planner-form');
+  if(f)f.hidden=true;
+  const viewing=p&&history.state?.toramiTripView===p.id&&!by(place);
+  if(!viewing){
+   const grid=$('.jc-grid');grid.className='trip-cards';
+   grid.innerHTML=plans.map((r,i)=>{
+    const dest=by(r.country),count=wallet.filter(x=>x.plan===r.id||studio.plans[r.id]?.tickets?.includes(String(x.id))||studio.plans[r.id]?.source==='pass:'+x.id).length;
+    return `<button class="trip-cover" data-op="select:${i}"><span class="collage">${dest?.image?`<img src="assets/img/${esc(dest.image)}" alt="" loading="lazy">`:'<b>◇</b>'}</span><small>${tripState(r)} · ${esc(name(dest))}</small><strong>${esc(r.title)}</strong><small>${esc([r.start,r.end].filter(Boolean).join(' – '))}</small><small>${t('準備','Packed')} ${prep(r)} · ${t('搭乗券','Tickets')} ${count}</small></button>`
+   }).join('');
+   grid.onclick=e=>{const b=e.target.closest('[data-op]');if(b)selectTrip(plans[+b.dataset.op.split(':')[1]].id)};
+   return
+  }
+  host.querySelector('#trip-new').parentElement.hidden=true;
+  box.innerHTML=`<div class="jc-line">${btn('back',t('‹ 旅行一覧','‹ All trips'))}${btn('change',t('旅行を編集','Edit trip'))}</div><p>${tripState(p)} · ${esc([p.start,p.end].filter(Boolean).join(' – '))} · ${t('準備','Packed')} ${prep(p)}</p>`;
+  on('[data-op=back]',()=>{history.replaceState({...history.state,toramiTripView:null},'',location.href);refresh()});
+  const showEdit=(focus=true)=>{f.hidden=false;hub.hidden=true;box.hidden=true;if(focus)f.elements.title.focus()};
+  on('[data-op=change]',()=>showEdit());
+  f.querySelector('.feature-actions').insertAdjacentHTML('beforeend',btn('discard',t('キャンセル','Cancel')));
+  f.querySelector('[data-op=discard]').onclick=()=>{if(history.state?.creating){state.trips.splice(state.trips.indexOf(p),1);history.replaceState({...history.state,toramiTripView:null,creating:false},'',location.href);refresh()}else{const data=JSON.parse(localStorage.getItem('torami-my-trip')||'{}').trips?.find(x=>x.id===p.id);if(data)Object.assign(p,data);refresh()}};
+  
+  const hub=document.createElement('section');
   hub.className='jc jc-panel journey';hub.dataset.noTranslate='';f.after(hub);
   const sub=key=>document.getElementById(key);
-  const jump=key=>{const el=sub(key);el.open=true;el.scrollIntoView({block:'center'})};
+  const jump=key=>{showEdit(false);const el=sub(key);el.open=true;el.scrollIntoView({block:'center'})};
   f.ontoggle=()=>{};
   const categories=t(['フライト','宿泊','交通','食事','観光','買い物','体験','写真','その他'],['Flight','Hotel','Transit','Food','Visit','Shopping','Activity','Photo','Other']);
   const kinds=['events','bookings','expenses'],lbl=t(['日別の予定','予約メモ','支出','持ち物','思い出'],['Itinerary','Bookings','Expenses','Packing','Memories']);
-  let idx=0,edit=-1;
-  const scale=r=>{const c=r.base||ext.currency;if(!Number.isFinite(r.rate)||r.rate<=0)return NaN;if(c===ext.currency)return r.rate;if(r.iso===ext.currency)return 1;
+  let idx=-1,edit=-1;
+  if(history.state?.creating){sub('trip-delete').hidden=true;sub('trip-print').hidden=true;showEdit()}
+  const scale=r=>{const c=r.base;if(r.iso===ext.currency)return 1;if(!c)return NaN;if(!Number.isFinite(r.rate)||r.rate<=0)return NaN;if(c===ext.currency)return r.rate;
     const bridge=M.quote(1,c,ext.currency);return bridge.rate?r.rate*bridge.rate:NaN};
   const validCurrency=c=>M.currencies.includes(c);
   const converted=r=>validCurrency(r.iso)?r.amount*scale(r):NaN;
@@ -134,7 +211,7 @@ window.JourneyStudio=({t,esc,all,by,href,state,save,track,fav,drops,dropUrl,citi
   function summary(){
    const n=days(p.start,p.end),s=spent(),a=base(),max=Math.max(1,a,s);if(!Number.isFinite(max))return '<p role="alert">'+t('換算できない支出があります。通貨を確認してください。','Unconverted expense. Check currencies.')+'</p>';
    return `<h3>Budget Studio</h3><p>${t('予定','Planned')} ${fmt(a)} · ${t('支出','Spent')} ${fmt(s)}<br>${t('残額','Left')} ${fmt(a-s)} ${n>0?' · '+fmt(s/n)+' / '+t('日','day'):''}</p><progress max="${max}" value="${a}" aria-label="Budget"></progress><progress aria-label="Spent" max="${max}" value="${s}"></progress>
-   ${categories.map((l,i)=>{let sum=ext.expenses.filter(r=>+r.cat===i).reduce((a,b)=>a+converted(b),0);return sum?`<p>${l} · ${fmt(sum)}</p>`:''}).join('')}<small>${M.note()} · ${t('予定予算は円入力。支出は記録時レートを保持し、別通貨での表示には上記の参考為替を使用。','Budget in JPY. Original rates are retained. Display conversion uses the reference rate above.')}</small>`
+   ${categories.map((l,i)=>{let sum=ext.expenses.filter(r=>+r.cat===i).reduce((a,b)=>a+converted(b),0);return sum?`<p>${l} · ${fmt(sum)}</p>`:''}).join('')}<small>${M.note()} · ${t('記録時の換算額を保持。別通貨表示は掲載レートで再換算。','Recorded amounts are fixed. Cross-currency views use the displayed rate.')} · ${t('予定予算は円入力。支出は記録時レートを保持し、別通貨での表示には上記の参考為替を使用。','Budget in JPY. Original rates are retained. Display conversion uses the reference rate above.')}</small>`
   }
   function draw(){
    let k=kinds[idx],r=ext[k]?.[edit]||{};
@@ -145,11 +222,11 @@ window.JourneyStudio=({t,esc,all,by,href,state,save,track,fav,drops,dropUrl,citi
    ${linked.map(x=>`<a href="my-trip.html?ticket=${encodeURIComponent(x.id)}#boarding-pass">${esc(x.title||name(by(x.ticket.to)))}</a>`).join(' ')}
    <a href="my-trip.html?plan=${encodeURIComponent(p.id)}#boarding-pass">${t('＋ 搭乗券','＋ Ticket')}</a></div>
    <details><summary>${t('旅先を追加','Multi-city trip')}</summary>${sel('stop',t('国・都市','Place'),dests)}${btn('stop',t('追加','Add'))}</details>
-   <div class="jc-line">${lbl.map((l,i)=>`<button data-op="tab:${i}" aria-pressed="${i===idx}">${l}</button>`).join('')}</div>
+   <div class="jc-line">${btn('overview',t('概要','Overview'))}${lbl.map((l,i)=>`<button data-op="tab:${i}" aria-pressed="${i===idx}">${esc(l)}</button>`).join('')}</div>
    ${idx===4?summary()+'<div class="jc-line">'+[p.country,...ext.places].map(id=>id.split('~')[0]).filter(id=>state.visited.includes(id)).map(id=>'<a class="jc-btn" href="#map">'+esc(name(by(id)))+' · Passport</a>').join('')+'</div>':''}
    ${idx===2?summary()+(sel('currency',t('基準通貨','Base currency'),M.currencies.map(x=>[x,x]),ext.currency)+btn('costs',t('予算を編集','Edit budget'))):''}
    ${idx===0?`<div class="jc-line">${sel('sequence',t('同じ日の順序','Within each day'),[['time',t('時刻順','Time')],['manual',t('手動順','Manual')]],ext.manual?'manual':'time')}${btn('notes',t('日別メモ','Day notes'))}</div>`:''}
-   ${idx<3?`<small>${idx===1?t('予約の控えです。カードや旅券番号を記入しないでください。','Notes only. Do not enter card or passport numbers.') :t('↑↓ は日内の手動順。日付の移動は編集から。ICSは時差変換しない現地時刻です。','Arrows reorder a day. Edit to move dates. ICS uses floating local time.')}</small>
+   ${idx===-1?`<div class="jc-grid"><article class="jc-tile">${lbl[0]} · ${ext.events.length}<br>${lbl[1]} · ${ext.bookings.length}</article><article class="jc-tile">${t('支出','Spent')} · ${fmt(spent())}<br>${lbl[3]} · ${prep(p)}</article></div>`:idx<3?`<small>${idx===1?t('予約の控えです。カードや旅券番号を記入しないでください。','Notes only. Do not enter card or passport numbers.') :t('↑↓ は日内の手動順。日付の移動は編集から。ICSは時差変換しない現地時刻です。','Arrows reorder a day. Edit to move dates. ICS uses floating local time.')}</small>
    <form data-record="${edit}" id="js-entry"><div class="jc-grid">
    ${field('date',t('日付','Date'),r.date||p.start,'date','required')+field('time',t('時間','Time'),r.time,'time')+field('title',t('タイトル','Title'),r.title,'text','required maxlength=100')+sel('cat',t('分類','Category'),categories.map((x,i)=>[i,x]),r.cat)+field('place',t('場所','Location'),r.place)+field('url','URL',r.url,'url','pattern="https?://.+"')+field('memo',t('メモ','Note'),r.memo)+field('amount',idx===2?t('支出額','Amount'):t('予定金額','Estimate'),r.amount??0,'number','step="any" min="0" max="1000000000" required')+sel('iso',t('通貨','Currency'),M.currencies.map(x=>[x,x]),r.iso||ext.currency)}</div>
    ${send} ${edit>=0?btn('cancel',t('キャンセル','Cancel')):''}</form><div class="jc-grid">${tabulate(k)}</div>`:idx===3?`<p>${t('準備率','Packed')} ${prep(p)}</p><div class="jc-line">${packing.map(([l],i)=>btn('pack:'+i,l)).join('')}</div><a href="#packing-list">${t('持ち物を確認','Open list')}</a>`:`<label>${t('私の振り返り（非公開）','Private reflection')}<textarea name="memo">${esc(ext.memo)}</textarea></label>${field('best',t('最高の瞬間','Best moment'),ext.best)}<p>${fmt(spent())} · ${[p.country,...ext.places].filter(id=>state.visited.includes(id.split('~')[0])).map(id=>esc(name(by(id)))).join(' · ')}</p>${btn('memory',t('保存','Save'))} <a href="#passport">Passport</a>`}
@@ -159,7 +236,7 @@ window.JourneyStudio=({t,esc,all,by,href,state,save,track,fav,drops,dropUrl,citi
     e.preventDefault();const v=fields(entry);v.amount=Number(v.amount);if(!v.title.trim())return;
     const rate=r.iso===v.iso?r:M.quote(1,v.iso,ext.currency);
     if(!rate.rate)return notice(t('換算できません','Rate unavailable'));
-    v.rate=rate.rate;v.asOf=rate.asOf||M.asOf;v.base=rate.base||ext.currency;v.id=r.id||uid();
+    v.rate=rate.rate;v.asOf=rate.asOf||M.asOf;v.base=rate===r?r.base:ext.currency;v.id=r.id||uid();
     v.order=r.date===v.date&&Number.isSafeInteger(r.order)?r.order:ext[k].reduce((n,x)=>Math.max(n,x.order||0),ext[k].length)+1;
     if(edit<0)ext[k].push(v);else ext[k][edit]=v;
     edit=-1;done();draw()
@@ -167,8 +244,8 @@ window.JourneyStudio=({t,esc,all,by,href,state,save,track,fav,drops,dropUrl,citi
    hub.onchange=e=>{
     if(e.target.name==='sequence'){ext.manual=e.target.value==='manual';if(ext.manual&&!ext.events.some(r=>r.orderManual)){sortedByTime().forEach((x,i)=>{x.order=i;x.orderManual=true})}done();reorder()}
     if(e.target.name==='currency'&&validCurrency(e.target.value)){
-     const old=ext.currency;
-     for(const x of [...ext.events,...ext.bookings,...ext.expenses])x.base??=old;
+     
+     
      ext.currency=e.target.value;done();draw()
     }
    };
@@ -178,7 +255,7 @@ window.JourneyStudio=({t,esc,all,by,href,state,save,track,fav,drops,dropUrl,citi
    hub.onclick=e=>{
     let el=e.target.closest('[data-op]');if(!el)return;
     const [op,num]=el.dataset.op.split(':'),i=+num;
-    if(op==='costs'||op==='notes')return jump(op==='costs'?'plan-money':'free-days');
+    if(op==='overview'){idx=-1;draw();return}if(op==='costs'||op==='notes')return jump(op==='costs'?'plan-money':'free-days');
     if(op==='tab'||op==='cancel'||op==='edit'){if(op==='tab')idx=i;edit=op==='edit'?i:-1;draw();if(edit>=0)hub.querySelector('[name=title]').focus();return}
     if(op==='remove'){edit=-1;return drop(ext[k],i,draw)}
     if(op==='up'||op==='down'){
@@ -191,7 +268,7 @@ window.JourneyStudio=({t,esc,all,by,href,state,save,track,fav,drops,dropUrl,citi
     if(op==='memory'){ext.memo=hub.querySelector('textarea').value;ext.best=hub.querySelector('[name=best]').value}
     if(op==='pack'){
      for(const text of packing[i].slice(1))if(!p.packing.some(x=>x.text===text))p.packing.push({text,done:false});
-     if(ok()){refresh();jump('plan-pack')}return
+     if(ok()){refresh();host.querySelector('[data-op=change]')?.click();sub('plan-pack').open=true;sub('plan-pack').scrollIntoView({block:'center'})}return
     }
     if(['csv','ics','print'].includes(op))return exportPlan(op);
     done();draw()
@@ -202,9 +279,9 @@ window.JourneyStudio=({t,esc,all,by,href,state,save,track,fav,drops,dropUrl,citi
     const paper=document.createElement('section');paper.innerHTML=`<h2>TORAMI · ${esc(p.title)}</h2><p>${esc(p.start)} — ${esc(p.end)} · ${[p.country,...ext.places].map(id=>esc(name(by(id)))).join(' · ')}</p>${summary()}${kinds.map((k,i)=>'<h3>'+lbl[i]+'</h3>'+tabulate(k,true)).join('')}${p.days.map(d=>'<p>'+esc(d.date)+' '+esc(d.note)+'</p>').join('')}<h4>${lbl[3]}</h4>${p.packing.map(x=>(x.done?'☑ ':'☐ ')+esc(x.text)).join('　')}`;return print(paper)
    }
    if(op==='csv'){
-    const rows=[['type','date','time','title','category','place','memo','url','amount','currency','base','rate','asOf','converted','recordBase','recordRate','displayAsOf'],...Object.entries(p.costs).map(([k,v])=>['budget','','',k,'','','','',v,'JPY',ext.currency,M.quote(1,'JPY',ext.currency).rate,M.asOf,M.quote(v,'JPY',ext.currency).amount]),...p.days.map(d=>['note',d.date,'','','','',d.note]),...kinds.flatMap(k=>sorted(k).map(r=>[k,r.date,r.time,r.title,categories[r.cat],r.place,r.memo,r.url,r.amount,r.iso,ext.currency,Number.isFinite(scale(r))?scale(r):'',r.asOf,Number.isFinite(converted(r))?converted(r):'N/A',r.base||ext.currency,r.rate,M.asOf]))];
+    const rows=[['type','date','time','title','category','place','memo','url','amount','currency','base','rate','asOf','converted','recordBase','recordRate','displayAsOf'],...Object.entries(p.costs).map(([k,v])=>['budget','','',k,'','','','',v,'JPY',ext.currency,M.quote(1,'JPY',ext.currency).rate,M.asOf,M.quote(v,'JPY',ext.currency).amount]),...p.days.map(d=>['note',d.date,'','','','',d.note]),...kinds.flatMap(k=>sorted(k).map(r=>[k,r.date,r.time,r.title,categories[r.cat],r.place,r.memo,r.url,r.amount,r.iso,ext.currency,Number.isFinite(scale(r))?scale(r):'',r.asOf,Number.isFinite(converted(r))?converted(r):'N/A',r.base||'?',r.rate,M.asOf]))];
     const cell=v=>'"'+String(v??'').replace(/^([\s\x00-\x1F]*[=+@＝＋＠－-]|[\t\r\n])/,"'$1").replaceAll('"','""')+'"';
-    return download(new Blob(['\ufeff',rows.map(row=>row.map(cell).join(',')).join('\r\n')],{type:'text/csv'}),'journey.csv')
+    return download(new Blob(['\ufeff',rows.map(row=>rows[0].map((_,i)=>cell(row[i])).join(',')).join('\r\n')],{type:'text/csv'}),'journey.csv')
    }
    const clean=v=>v.replaceAll('\\','\\\\').replace(/[,;]/g,'\\$&').replace(/\r\n?|\n/g,'\\n'),day=d=>d.replaceAll('-','');
    const rows=[...ext.events,...ext.bookings,...p.days.filter(x=>x.date&&x.note).map((x,i)=>({date:x.date,title:x.note,id:'day-'+i}))];

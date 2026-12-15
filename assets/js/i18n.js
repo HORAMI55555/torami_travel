@@ -60,7 +60,9 @@ function updateRoute(){
  const get=s=>document.querySelector(s),canonical=get('link[rel=canonical]');if(!canonical)return;
  for(const key of ['ja','en','x-default']){
   const node=get('link[hreflang="'+key+'"]');if(!node)continue;
-  if(info.cityRoute)node.href='https://horami55555.github.io/torami_travel/city.html?'+info.cityRoute+(key==='en'?'&lang=en':'');
+  const city={'country=usa&city=los-angeles':'los-angeles','country=mexico&city=cancun':'cancun'}[info.cityRoute];
+  if(city)node.href='https://horami55555.github.io/torami_travel/'+city+(key==='en'?'-en':'')+'.html';
+  else if(info.cityRoute)node.href='https://horami55555.github.io/torami_travel/city.html?'+info.cityRoute+(key==='en'?'&lang=en':'');
   if(key===language){canonical.href=node.href;const meta=get('meta[property="og:url"]');if(meta)meta.content=node.href}
  }
  for(const [key,locale] of [['og:locale',language==='en'?'en_US':'ja_JP'],['og:locale:alternate',language==='en'?'ja_JP':'en_US']]){
@@ -105,8 +107,10 @@ function keepInput(url){
  }
  const val=s=>document.querySelector(s);
  const tab=val('.journey [data-op^="tab:"][aria-pressed=true]')?.dataset.op;
- if(Object.keys(forms).length||tab)try{
-  sessionStorage.setItem(hand,JSON.stringify({forms,url,tab,at:Date.now(),trip:val('#trip-panel')?.dataset.plan,board:val('#board-info')?.dataset.board,record:val('#js-entry')?.dataset.record,editing:val('#bp-form')?.dataset.editing,open:['bp-options','match','plan-pack','plan-money','free-days'].filter(id=>val('#'+id)?.open)}))
+ const panel=val('#trip-panel'),retain={collection:val('[data-collection]')?.dataset.collection,details:!!val('[data-op=change]'),editingTrip:val('#planner-form')?.hidden===false,creating:!!history.state?.creating};
+ val('[data-collection]')?.dispatchEvent(new CustomEvent('draft',{detail:retain}));
+ if(panel||Object.keys(forms).length||tab)try{
+  sessionStorage.setItem(hand,JSON.stringify({...retain,forms,url,tab,at:Date.now(),trip:val('#trip-panel')?.dataset.plan,board:val('#board-info')?.dataset.board,record:val('#js-entry')?.dataset.record,editing:val('#bp-form')?.dataset.editing,open:['bp-options','match','plan-pack','plan-money','free-days'].filter(id=>val('#'+id)?.open)}))
  }catch{return confirm(language==='ja'?'入力中の内容を引き継げません。切り替えますか？':'Unsaved input cannot be retained. Switch language?')}
  return true
 }
@@ -114,8 +118,13 @@ window.addEventListener('load',()=>{
  let d;try{d=JSON.parse(sessionStorage.getItem(hand));sessionStorage.removeItem(hand)}catch{return}
  if(!d||d.url!==location.href||Date.now()-d.at>30000)return;
  const button=(key,n)=>{if(/^\d+$/.test(n))document.querySelector('.journey [data-op="'+key+':'+n+'"]')?.click()};
+ if(d.details&&d.trip&&!d.creating){const v=JSON.parse(localStorage.getItem('torami-my-trip')||'{}');button('select',v.trips?.findIndex(p=>p.id===d.trip))}
+ if(d.creating)document.querySelector('#trip-new')?.click();
+ if(d.editingTrip)document.querySelector('[data-op=change]')?.click();
  if(d.tab)button('tab',d.tab.slice(4));if(d.record)button('edit',d.record);
- if(d.board==='-1')document.querySelector('[data-op=new]')?.click();else button('open',d.board);
+ if(d.board==='-1')document.querySelector('[data-op=new]')?.click();else if(d.board!==undefined){button('open',d.board);document.querySelector('[data-op=modify]')?.click()}
+ else if(d.collection){const v=JSON.parse(localStorage.getItem('torami-my-trip')||'{}');button('open',v.studio?.boards.findIndex(b=>b.id===d.collection))}
+ if(d.boardDraft)document.querySelector('[data-collection]')?.dispatchEvent(new CustomEvent('resume',{detail:d.boardDraft}));
  for(const sel of draftSelectors){
   const f=document.querySelector(sel);if(!f||!d.forms[sel])continue;
   const elems=[...f.querySelectorAll('input,textarea,select'),...(f.matches('textarea,input')?[f]:[])];

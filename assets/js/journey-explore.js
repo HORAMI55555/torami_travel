@@ -7,7 +7,7 @@ window.JewelExplore=({all,by,photo,esc,F,href,track,root,page,Q,drops,notice,fil
  const months=Array.from({length:12},(_,i)=>[i+1,(i+1)+'月',new Date(2027,i,1).toLocaleDateString('en',{month:'long'})]);
  const links=ds=>`<div class="jc-line">${ds.map(d=>`<a class="jc-btn" href="${esc(href(d))}">${esc(name(d))}</a>`).join('')}</div>`;
  const safe=d=>Number.isInteger(d.safety?.mofaLevel)&&d.safety.mofaLevel<2;
- const local=d=>d.budget?.updatedAt&&d.budget?.basis?.startsWith('Budget Your Trip')&&M.budgetAmount(d.budget)>0;
+ const local=M.comparableDay;
  const official=`<a target="_blank" rel="noopener" href="https://www.anzen.mofa.go.jp/">${t('外務省の最新情報を確認','Check current travel advisories')} ↗</a>`;
  const info=`<small>${t('Budget Your Trip の1人あたり現地日額で試算。宿泊を含み、国際航空券は含みません。旅のスタイルは行き先の条件だけに使います。','Budget Your Trip local daily cost per person including accommodation, excluding international flights. Style filters places only.')} ${M.note()}</small>`;
  if(['destinations','insights'].includes(page)){
@@ -38,7 +38,7 @@ window.JewelExplore=({all,by,photo,esc,F,href,track,root,page,Q,drops,notice,fil
   }).filter(({d,x,temp,total})=>x>0&&(!v.view||d.tags.includes(v.view))&&(!v.style||(v.style==='solo'?d.ratings.solo===5:d.tags.includes(v.style)))&&(!v.budget||total<=+v.budget)&&(!v.air||Number.isFinite(temp)&&(v.air==='warm'?temp>=20:v.air==='cool'?temp<20:temp>=15&&temp<=25))).sort((a,b)=>a.total-b.total);
   const amount=x=>Math.round(x).toLocaleString()+' '+v.cur;
   const sources=sample.map(d=>d.budget.updatedAt).sort();
-  const row=({d,x,total,temp,rain})=>`<article class="jc-tile"><a href="${href(d)}">${esc(name(d))}</a><h4>≈ ${amount(total)}</h4>${amount(x)} × ${v.days} ${t('日','days')} × ${v.people} ${t('人','people')}<br>${t('1人分','Per person')} ≈ ${amount(x*v.days)}${v.budget?' · '+Math.floor(v.budget/x/v.people)+t('日まで',' days max'):''}<br><small>${esc(d.climate?.place)} · ${v.month}${t('月','')} · ${temp??'—'} °C / ${rain??'—'} mm<br><a href="${esc(d.budget.source)}" target="_blank" rel="noopener">Budget Your Trip</a> · ${d.budget.updatedAt}</small>
+  const row=({d,x,total,temp,rain})=>`<article class="jc-tile"><a href="${href(d)}">${esc(name(d))}</a><h4>≈ ${amount(total)}</h4>${amount(x)} × ${v.days} ${t('日',+v.days===1?'day':'days')} × ${v.people} ${t('人',+v.people===1?'person':'people')}<br>${t('1人分','Per person')} ≈ ${amount(x*v.days)}${v.budget?' · '+Math.floor(v.budget/x/v.people)+t('日まで',' days max'):''}<br><small>${esc(d.climate?.place)} · ${v.month}${t('月','')} · ${temp??'—'} °C / ${rain??'—'} mm<br><a href="${esc(d.budget.source)}" target="_blank" rel="noopener">Budget Your Trip</a> · ${d.budget.updatedAt}</small>
    <p>${t('一致条件','Matches')} · ${[v.budget?t('予算内','Within budget'):t('日額データあり','Daily rate available'),...['view','style','air'].filter(k=>v[k]).map(k=>esc(f.elements[k].selectedOptions[0].text))].join(' · ')}</p>
    <small>${t('渡航情報の記録日','Advisory record')} ${esc(d.safety?.updatedAt||'—')} · ${official}</small>
    <div class="jc-line"><button data-save="${d.id}" aria-pressed="${(read('torami-saved')||[]).includes(d.id)}">${(read('torami-saved')||[]).includes(d.id)?t('♥ 保存済み','♥ Saved'):t('保存','Save')}</button><button data-compare-add="${d.id}">${t('比較','Compare')}</button><a class="jc-btn" href="compare.html">${t('比較表','Compare list')}</a><a class="jc-btn" href="my-trip.html?place=${d.id}#planner">${t('計画に追加','Plan')}</a></div></article>`;

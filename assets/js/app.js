@@ -34,8 +34,8 @@ const globe='<img class="brand-globe" src="assets/torami-crystal/icons/globe-72.
 let favorites=[];try{const v=JSON.parse(localStorage.getItem('torami-saved')||'[]');favorites=Array.isArray(v)?v:[]}catch{}
 let lastResult=null,lastTrigger=null;const track=(event,id='')=>{if(location.hostname==='horami55555.github.io'&&/^[a-z0-9_/-]{1,90}$/i.test(event))try{
  const tag=/^(ja|en|copy|native|public_png|private_png|add|remove|any|all|email|instagram)$/.test(id)?id:'';
- const emit=()=>{try{window.goatcounter?.count?.({path:'torami-'+event+(tag?'-'+tag:''),title:event,event:true,referrer:''})}catch{}};
- if(typeof window.goatcounter?.count==='function')emit();else if(document.readyState!=='complete')window.addEventListener('load',emit,{once:true})}catch{}};
+ const emit=()=>{try{window.toramiCount?.({path:'torami-'+event+(tag?'-'+tag:''),title:event,event:true,referrer:''})}catch{}};
+ if(typeof window.toramiCount==='function')emit();else if(document.readyState!=='complete')window.addEventListener('load',emit,{once:true})}catch{}};
 const btn=(label,url,soft=false)=>`<a class="button ${soft?'soft':''}" href="${esc(url)}">${label}<span aria-hidden="true">↗</span></a>`;
 const head=(en,ja,copy='')=>`<header class="page-intro wrap"><h1>${en}</h1><p class="ja-title">${ja}</p>${copy?`<p class="intro-copy">${copy}</p>`:''}</header>`;
 const title=(en,ja,link='')=>`<div class="section-heading"><div><p class="eyebrow">${en}</p><h2>${ja}</h2></div>${link?`<a class="text-link" href="${link}">すべて見る ↗</a>`:''}</div>`;
@@ -390,7 +390,7 @@ function detail(){
  const stat=(v,label,source,person)=>v?`<div><dt>${label}</dt><dd>${esc(F.compactCount(v[1],person))}</dd><small>${esc(v[0])} · ${guideSource(source,t('出典','Source'))}</small></div>`:'';
  const visitDate=a=>(a.visitMonths?.length?a.visitMonths:[a.date]).filter(Boolean).slice().sort().filter((_,i,r)=>!i||i===r.length-1).map(m=>m.replace('-','.')).join(' – ');
  return `<article class="wrap country-guide">
- <nav class="breadcrumb" aria-label="${t('現在地','Breadcrumb')}"><a href="destinations.html">Explore</a><span>／</span><span>${esc(guideName)}</span></nav>
+ <nav class="breadcrumb" aria-label="${t('現在地','Breadcrumb')}"><a href="destinations.html">Explore</a><span>／</span><span>${esc(guideName)}</span>${['sweden','finland'].includes(d.id)?`<a href="countries/${d.id}-en.html">English guide</a>`:''}</nav>
  <header class="guide-cover"><figure>${photo(d,'',true)}<figcaption><details><summary>${t('画像情報','Image information')}</summary>${esc(d.imageType==='photo'?t('旅先写真','Destination photograph'):t('AIイメージ','AI illustration'))}${d.imageSource?' · '+guideSource(d.imageSource,'Unsplash'):''}</details></figcaption></figure><div class="guide-title"><p class="eyebrow">${esc(region)}${d.visited?' · TORAMI VISITED':''}</p><h1>${esc(guideName)}</h1><p class="guide-title-en">${esc(t(d.en,''))}</p><p class="guide-lede">${esc(t(d.lineJa,d.lineEn||d.lineJa))}</p>${d.summary?`<p>${esc(d.summary)}</p>`:''}${d.visited&&d.ratings?.overall?`<p class="cover-rating">◇ ${t('本人評価 · 総合','Personal rating · Overall')} ${d.ratings.overall.toFixed(1)} / 5</p>`:''}<div class="guide-tags">${selections}</div><div class="guide-actions" id="plan">${mapAction}<button class="button soft" data-save="${d.id}" aria-pressed="${favorites.includes(d.id)}">${favorites.includes(d.id)?t('♥ お気に入り済み','♥ Saved'):t('♡ お気に入り','♡ Favorite')}</button><a class="button soft" href="${monthURL}#planner">${t('計画する','Plan a trip')} ↗</a></div></div></header>
  <nav class="guide-index" aria-label="${t('ページ内メニュー','Page sections')}">${hasNotes?links('notes',t('トラみの感想','TORAMI’s take')):''}${links('essentials',t('基本情報','Essentials'))}${d.climate?links('climate',t('月別の気候','Climate')):''}${window.TORAMI_REVIEW_GUIDE?.has(d.id)?links('hotel-experience-guide',t('宿・体験','Stays & experiences')):''}${records.length?links('country-diary',t('旅の写真','Photo diary')):''}</nav>
  ${hasNotes?`<section class="guide-paper" id="notes"><p class="eyebrow">TORAMI’S NOTES</p><h2>${t('旅のノート','Personal travel notes')}</h2>${d.recommendation?`<h3>${esc(d.recommendation)}</h3>`:''}${d.reviewTitle?`<h3 class="note-title">${esc(t(d.reviewTitle,d.reviewTitleEn||d.reviewTitle))}</h3>`:''}${d.review?`<p class="note-copy">${esc(t(d.review,d.reviewEn||d.review)).replace(/\n/g,'<br>')}</p>`:''}${d.reviewOriginalJa?`<details><summary>${t('トラみの原文','Original note in Japanese')}</summary><p lang="ja">${esc(d.reviewOriginalJa)}</p></details>`:''}${d.visitCount?`<p>${esc(d.visitCount)} ${t('回訪問','visits')} · ${esc(d.visitedAt)}</p>`:''}<p class="od-score">◇ TORAMI · ${t("おすすめ度","Overall")} <b>${esc(d.ratings.overall||"—")} / 5</b></p><details><summary>${t("項目別の評価","Rating breakdown")}</summary><dl class="guide-facts personal-scores">${rates.filter(([key])=>key!=="overall").map(([key,label])=>fact(t(label,englishRatings[key]),String(d.ratings[key])+' / 5')).join('')}</dl></details>${(d.highlights||[]).map(h=>`<h3>${esc(h.title)}</h3><p>${esc(h.text)}</p>`).join('')}</section>`:''}
@@ -642,12 +642,15 @@ function bind(){
  bindContact();
  const t=F.t;
  let hideNotice;
+ const mast=document.querySelector('.site-header');
+ const shade=()=>mast?.classList.toggle('reading',scrollY>5);
+ shade();window.addEventListener('scroll',shade,{passive:true});window.addEventListener('pageshow',shade);
  const notice=window.jewelNotice=(message,undo)=>{
   let box=document.getElementById('jc-toast');
   if(!box){box=document.createElement('div');box.id='jc-toast';box.className='jc';box.setAttribute('role','status');document.body.append(box)}
   clearTimeout(hideNotice);box.textContent=message;
   if(undo){let btn=document.createElement('button');btn.textContent=t('元に戻す','Undo');btn.onclick=()=>{box.replaceChildren();undo()};box.append(' ',btn)}
-  hideNotice=setTimeout(()=>box.replaceChildren(),undo?7000:3500)
+  hideNotice=setTimeout(()=>box.replaceChildren(),undo?10500:2600)
  };
  if(page==='home'){
   root.querySelectorAll('[data-home-static]').forEach(e=>e.remove());const story=document.querySelector('.home-diary'),play=document.querySelector('.play-shelf')?.closest('section'),reviews=document.querySelector('.aurora-reviews')?.closest('section');

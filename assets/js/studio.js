@@ -41,7 +41,7 @@ desk.innerHTML=`<summary>Publication Studio　／　データ編集・公開前�
 <label>写真説明 <input id="ds-ja"></label><label>English <input id="ds-en"></label><label>公開写真を選ぶ<input type="file" accept="image/jpeg,image/png,image/webp" id="ds-img"></label><div id="ds-thumb"></div></details>
 <details><summary>登録項目と公開チェック</summary><p>国の旅費は1日単価と定義・通貨・出典・確認日をセットで登録。個別の実費は別に保存してください。レビューは日英・評価内訳・良い点・注意点と利用日を確認。撮影場所は公開できる範囲で説明欄へ。本人以外の氏名、連絡先、予約番号、鍵、個人用メモを入力しないでください。外部URLは自分で開いて確認してください。</p>
 <label>選択中の項目をJSONから読み込む<input type="file" id="ds-json" accept=".json"></label></details>
-<label>日英データ · JSON<textarea id="ds-editor" rows="13" style="width:100%;font:16px/1.5 monospace"></textarea></label>
+<div id="ds-fields" class="jc-grid"></div><details><summary>上級編集 · JSON</summary><label>日英データ · JSON<textarea id="ds-editor" rows="13" style="width:100%;font:16px/1.5 monospace"></textarea></label></details>
 <div class="jc-line"><button id="ds-preview">検証・差分を見る</button><button id="ds-draft">下書き保存</button><label>下書き再開<input id="ds-file" type="file" accept=".json"></label><button class="precious" id="ds-package" disabled>公開用 ZIP</button></div>
 <p role="status" id="ds-msg"></p><div id="ds-view"></div><pre style="white-space:pre-wrap;overflow-wrap:anywhere" id="ds-diff"></pre>`;
 $('studio-status').after(desk);
@@ -55,17 +55,77 @@ const typ=$('ds-type'),row=$('ds-row'),status=$('ds-state'),editor=$('ds-editor'
 const config=()=>kinds[typ.selectedIndex],rows=()=>{const [,,key,part]=config();return part?window[key][part]:window[key]};
 function clear(){pkg.disabled=true;$('ds-diff').textContent=msg.textContent=$('ds-view').textContent=''}
 let photo=null;
-function loadRow(){clear();if(photo)URL.revokeObjectURL(photo.url);photo=null;$('ds-photo').hidden=typ.value!=='2';$('ds-thumb').replaceChildren();$('ds-ja').value=$('ds-en').value='';$('ds-search').value='';for(const a of row.options)a.hidden=false;status.selectedIndex=0;editor.value=dump(rows()[+row.value]||config()[4])}
+const entry=$('ds-fields');
+function fillFields(){
+ entry.replaceChildren();
+ let obj;try{obj=JSON.parse(editor.value)}catch{return}
+ if(!obj||typeof obj!=='object')return;
+ const which=typ.value;
+ const set=(key,value)=>{
+  const rec=JSON.parse(editor.value),path=key.split('.'),last=path.pop();
+  const parent=path.reduce((p,k)=>p[k]??={},rec);parent[last]=value;
+  if(key==='budget.originalAmount'||key==='budget.originalCurrency'){
+   const b=rec.budget;
+   if(b.originalAmount>0&&b.originalCurrency){
+    b.daily=b.originalAmount;b.currency=b.originalCurrency;
+    b.basis='Budget Your Trip · '+b.originalCurrency+' '+b.originalAmount+' / 人・日';
+   }
+  }
+  editor.value=dump(rec);clear()
+ };
+ function field(k,label,type='text',pairs){
+  const l=document.createElement('label');l.textContent=label;
+  const el=document.createElement(pairs?'select':type==='memo'?'textarea':'input');el.dataset.field=k;
+  if(pairs)for(const [v,n] of pairs)el.add(new Option(n,v));
+  else if(type!=='memo')el.type=type;
+  if(type==='number'){el.step='any';el.min='0'}
+  let value=k.split('.').reduce((v,i)=>v?.[i],obj);
+  if(k==='budget.originalAmount')value??=obj.budget?.basis?.match(/^Budget Your Trip · [A-Z]{3} ([\d.]+)/)?.[1];
+  if(k==='budget.originalCurrency')value??=obj.budget?.basis?.match(/^Budget Your Trip · ([A-Z]{3}) /)?.[1];
+  el.value=value??'';
+  el.addEventListener('input',()=>{
+   set(k,type==='number'?(el.value===''?null:Number(el.value)):el.value.trim());
+   if(k==='countryId')fillFields()
+  });
+  l.append(el);entry.append(l);return el
+ }
+ const places=window.TORAMI_DATA.destinations,albums=window.TORAMI_ALBUMS;
+ if(which==='0'){
+  field('lineJa','紹介文');field('lineEn','Introduction');field('review','本人の記録','memo');field('reviewEn','Personal notes','memo');
+  field('seoJa','検索用の説明');field('seoEn','SEO description');
+  field('ratings.overall','総合評価（0〜5）','number');
+  field('budget.originalCurrency','Budget Your Trip 原通貨（3文字）');field('budget.originalAmount','宿泊込み・国際航空券別・1人1日','number');
+  field('budget.source','日額の出典URL','url');field('budget.updatedAt','旅費確認日','date');
+  for(const [i,c] of (obj.cities||[]).entries()){field('cities.'+i+'.nameJa',c.id+' · 都市名');field('cities.'+i+'.nameEn',c.id+' · City')}
+ }else if(['1','2'].includes(which)){
+  if(row.value==='-1')field('id','新規ID（半角英数・ハイフン）');
+  field('countryId','国・地域','text',[['','選択'],...places.map(d=>[d.id,d.ja+' / '+d.en])]);
+  const city=which==='1'?['city.ja','city.en']:['cityJa','cityEn'];
+  const picker=document.createElement('select');picker.setAttribute('aria-label','登録都市から入力');picker.add(new Option('登録都市から入力',''));
+  const opts=albums.filter(a=>a.countryId===obj.countryId&&a.published).map(a=>[a.cityKey,a.cityJa,a.cityEn]).concat((places.find(d=>d.id===obj.countryId)?.cities||[]).map(c=>[c.id,c.nameJa,c.nameEn]));
+  opts.forEach(([id,ja,en],i)=>picker.add(new Option(ja||en||id,i)));
+  picker.onchange=()=>{if(!picker.value)return;const [id,ja,en]=opts[+picker.value];set(city[0],ja||'');set(city[1],en||'');if(which==='2')set('cityKey',id);fillFields()};
+  entry.append(picker);field(city[0],'都市名');field(city[1],'City');field('date','年月（YYYY-MM）');
+  if(which==='1'){
+   field('kind','種類','text',[['hotel','宿泊'],['activity','体験']]);field('name.ja','名称');field('name.en','Name');field('review.ja','本人のレビュー','memo');field('review.en','Review','memo');field('rating','評価 0〜5','number');
+   field('pastPrice.amount','当時の支払額（公開可能な額のみ）','number');field('pastPrice.currency','通貨（3文字）');field('source','出典URL','url');field('updatedAt','確認日','date')
+  }else{field('cityKey','都市ID');field('title','旅行記タイトル');field('titleEn','Album title')}
+ }else for(const [k,l] of Object.entries(obj))if(['string','number'].includes(typeof l)||l===null)field(k,k,k==='value'?'number':'text')
+}
+editor.addEventListener('change',fillFields);
+
+
+function loadRow(){clear();if(photo)URL.revokeObjectURL(photo.url);photo=null;$('ds-photo').hidden=typ.value!=='2';$('ds-thumb').replaceChildren();$('ds-ja').value=$('ds-en').value='';$('ds-search').value='';for(const a of row.options)a.hidden=false;status.selectedIndex=0;editor.value=dump(rows()[+row.value]||config()[4]);fillFields()}
 typ.innerHTML=kinds.map(([l],i)=>`<option value="${i}">${l}</option>`).join('');
 typ.onchange=()=>{row.innerHTML=(config()[4]?'<option value="-1">新規</option>':'')+rows().map((x,i)=>`<option value="${i}">${esc(x.ja||x.name?.ja||x.title||x.label||x.id)}</option>`).join('');loadRow()};
 row.onchange=loadRow;typ.onchange();editor.oninput=status.onchange=clear;
 const dl=(name,blob)=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),15000)};
 $('ds-draft').onclick=()=>dl('torami-draft.json',new Blob([dump({kind:typ.value,index:row.value,body:editor.value,state:status.selectedIndex===1?1:0})],{type:'application/json'}));
-$('ds-file').onchange=async e=>{try{const x=JSON.parse(await e.target.files[0].text());if(!kinds[x.kind]||typeof x.body!=='string')throw Error();typ.value=x.kind;typ.onchange();row.value=x.index;if(!row.value)throw Error();loadRow();editor.value=x.body;status.selectedIndex=x.state===1?1:0}catch{pkg.disabled=true;msg.textContent='下書きを読み込めませんでした'}e.target.value=''};
+$('ds-file').onchange=async e=>{try{const x=JSON.parse(await e.target.files[0].text());if(!kinds[x.kind]||typeof x.body!=='string')throw Error();typ.value=x.kind;typ.onchange();row.value=x.index;if(!row.value)throw Error();loadRow();editor.value=x.body;fillFields();status.selectedIndex=x.state===1?1:0}catch{pkg.disabled=true;msg.textContent='下書きを読み込めませんでした'}e.target.value=''};
 const validId=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]+$/.test(x);
 const fail=m=>{throw Error(m)};
 $('ds-search').oninput=e=>{const q=e.target.value.toLowerCase(),items=rows();for(const a of row.options){const r=items[a.value];a.hidden=!!r&&![a.text,r.id,r.en,r.titleEn,r.name?.en].join(' ').toLowerCase().includes(q)}};
-$('ds-json').onchange=async e=>{clear();try{const f=e.target.files[0];if(!f||f.size>2000000)fail('サイズを確認してください');const r=JSON.parse(await f.text());if(!r||Array.isArray(r)||typeof r!=='object')fail('単一のレコードを指定してください');editor.value=dump(r);status.selectedIndex=0;inspect();msg.textContent='差分を確認してください'}catch(x){msg.textContent=x.message}finally{e.target.value=''}};
+$('ds-json').onchange=async e=>{clear();try{const f=e.target.files[0];if(!f||f.size>2000000)fail('サイズを確認してください');const r=JSON.parse(await f.text());if(!r||Array.isArray(r)||typeof r!=='object')fail('単一のレコードを指定してください');editor.value=dump(r);fillFields();status.selectedIndex=0;inspect();msg.textContent='差分を確認してください'}catch(x){msg.textContent=x.message}finally{e.target.value=''}};
 $('ds-img').onchange=async e=>{
  clear();let im;
  try{
@@ -88,6 +148,11 @@ function inspect(){
  if(before?.id&&x.id!==before.id)fail('既存IDは変更できません');
  if((template||before).id!==undefined&&(!validId(x.id)||rows().some((v,j)=>i!==j&&x.id===v.id)))fail('IDが空か重複しています');
  const allowed=Object.keys(template||before);
+ if(x.budget?.originalAmount!==undefined&&(!Number.isFinite(x.budget.originalAmount)||x.budget.originalAmount<=0||!/^[A-Z]{3}$/.test(x.budget.originalCurrency)||!x.budget.updatedAt||!/^https:\/\/(www\.)?budgetyourtrip\.com\//i.test(x.budget.source)))fail('Budget Your Trip の原額、通貨、確認日、出典URLを確認してください');
+ if(x.rating!=null&&(!Number.isFinite(x.rating)||x.rating<0||x.rating>5))fail('評価は0〜5');
+ if(x.pastPrice&&(!(x.pastPrice.amount>0)||!/^[A-Z]{3}$/.test(x.pastPrice.currency)))fail('支払額と通貨を確認してください');
+ if(part==='items'&&x.source&&!x.updatedAt)fail('出典の確認日が必要です');
+
  for(const k of allowed)if(!(k in x))fail('必須項目 '+k);
  if(x.source!==undefined&&key==='TORAMI_INSIGHTS'&&(!x.source||!x.updatedAt||!isFinite(Date.parse(x.updatedAt))))fail('出典URLと更新日が必要です');
  if(['metrics','series'].includes(part)&&(!x.period||!x.unit||!x.definition))fail('期間・単位・定義が必要です');
@@ -105,7 +170,7 @@ function inspect(){
   if(v&&typeof v==='object'){check(v);continue}
   if(typeof v!=='string'||!v)continue;
   if(/[<>]/.test(v)||/^(javascript|data):/i.test(v))fail('HTMLは入力できません');
-  if(/url$|^source$/i.test(k)&&(!v.startsWith('https://')||!new URL(v).hostname))fail('リンクはhttpsのURLを指定してください');
+  if(/url$|^source$/i.test(k)&&(!v.startsWith('https://')||!new URL(v).hostname||new URL(v).username||new URL(v).password))fail('リンクはhttpsのURLを指定してください');
   if(['src','image','cover'].includes(k)){const path=v.startsWith('assets/')?v:'assets/img/'+v;if(!/^assets\/[a-zA-Z0-9_./-]+\.(webp|png|jpe?g)$/i.test(path)||path.includes('..'))fail('画像パスを確認してください');paths.add(path)}
  }}
  check(x);
@@ -131,6 +196,9 @@ pkg.onclick=async()=>{
  if(pkg.disabled||status.selectedIndex!==2)return;
  if(!confirm('公開許可と画像・自由入力の確認は済みましたか？'))return;const [,file,key,part]=config(),{x,paths}=inspect(),out=structuredClone(window[key]),arr=part?out[part]:out;
  if(row.value==='-1')arr.push(x);else arr[Number(row.value)]=x;
+ if(key==='TORAMI_ALBUMS'&&out.some(v=>!v.published))fail('未公開アルバムは別ファイルで管理してください');
+ if(part==='items'&&out.items.some(v=>v.publication!=='public'))fail('未公開レビューの混入を確認してください');
+ if(part==='destinations'&&out.diaries.some(v=>!v.published))fail('未公開旅行記の混入を確認してください');
  const code='window.'+key+'='+JSON.stringify(out)+';\n';
  dl('torami-'+file+'.zip',await zip([['data/'+file+'.js',new Blob([code])],...(photo&&paths.has(photo.src)?[[photo.src,photo.blob]]:[])]))
  }catch(e){msg.textContent=e.message}

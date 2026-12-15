@@ -2,15 +2,10 @@
 // to the same published observation. Actual payments keep their booked amounts.
 (() => {
   'use strict';
-  const asOf = '2026-11-27';
-  const source = 'https://data-api.ecb.europa.eu/service/data/EXR/D..EUR.SP00.A?startPeriod=2026-11-27&endPeriod=2026-11-27&format=csvdata';
-  const rates = Object.freeze({
-    EUR: 1, USD: 1.0957, JPY: 174.81, GBP: 0.83504, SEK: 11.2080, AUD: 1.6431, CAD: 1.5608,
-    CHF: 0.9157, CZK: 24.435, DKK: 7.4737, HUF: 369.73, PLN: 4.4678, RON: 5.3437,
-    ISK: 137.20, NOK: 10.6850, TRY: 55.6474, BRL: 6.0246, CNY: 7.2912, HKD: 8.5774,
-    IDR: 20136.83, ILS: 3.6261, INR: 101.9040, KRW: 1462.65, MXN: 21.3794, MYR: 4.5170,
-    NZD: 1.9990, PHP: 69.828, SGD: 1.4132, THB: 37.177, ZAR: 18.9949
-  });
+  const asOf = '2026-12-14';
+  const source = 'https://data-api.ecb.europa.eu/service/data/EXR/D..EUR.SP00.A?startPeriod=2026-12-14&endPeriod=2026-12-14&format=csvdata';
+  // Checked 2026-12-15 with ECB eurofxref-daily.xml, currency units per EUR.
+  const rates = Object.freeze({"AUD": 1.6583, "BRL": 6.2002, "CAD": 1.5507, "CHF": 0.9306, "CNY": 7.1966, "CZK": 24.515, "DKK": 7.4754, "EUR": 1, "GBP": 0.83538, "HKD": 8.4236, "HUF": 368.15, "IDR": 19806.18, "ILS": 3.5726, "INR": 99.145, "ISK": 136.8, "JPY": 174.07, "KRW": 1425.31, "MXN": 21.4352, "MYR": 4.4887, "NOK": 10.7695, "NZD": 2.0043, "PHP": 68.947, "PLN": 4.4663, "RON": 5.3487, "SEK": 11.2915, "SGD": 1.3968, "THB": 36.628, "TRY": 55.0944, "USD": 1.0754, "ZAR": 18.8983});
   const currencies = Object.freeze(['JPY','USD','EUR','GBP','SEK','AUD','CAD']);
   const storageKey = 'torami-currency';
   let currency = '';
@@ -88,6 +83,9 @@
     const original=budgetSource(b);
     return original?quote(original.amount,original.iso,target).amount:null;
   }
+  function comparableDay(d) {
+    return Boolean(d?.budget?.updatedAt && d.budget.basis?.startsWith('Budget Your Trip') && budgetAmount(d.budget)>0);
+  }
   function budgetMarkup(b,brief=false) {
     const original=budgetSource(b);
     return original?markup(original.amount,original.iso,brief):text('データなし','No data');
@@ -123,6 +121,6 @@
       if (selected()!==previous)changed();
     });
   }
-  window.TORAMI_MONEY=Object.freeze({currencies,asOf,source,selected,set,quote,format,markup,note,selector,budgetSource,budgetAmount,budgetMarkup,bind});
+  window.TORAMI_MONEY=Object.freeze({currencies,asOf,source,selected,set,quote,format,markup,note,selector,comparableDay,budgetSource,budgetAmount,budgetMarkup,bind});
   bind();
 })();
