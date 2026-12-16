@@ -14,7 +14,7 @@ window.JewelExplore=({all,by,photo,esc,F,href,track,root,page,Q,drops,notice,fil
  const sim=page==='insights',p=document.createElement(sim?'section':'details');
  p.className='jc jc-panel';p.id='match';p.dataset.noTranslate='';
  const any=['','指定なし','Any'];
- p.innerHTML=(sim?'<h2>Travel Budget Simulator</h2>':`<summary>Travel Match · ${t('旅先を提案','Find my trip')}</summary>`)+`<form><div class="jc-grid">
+ p.innerHTML=(sim?'<h2>Travel Budget Simulator</h2>':`<summary>Travel Match · ${t('条件・予算から探す','Search by budget and dates')}</summary>`)+`<form><div class="jc-grid">
  ${picker('month','旅行月','Month',months)}
  ${picker('view','景色','Scenery',[any,['beach','海','Sea'],['city','街','City'],['nature','自然','Nature'],['views','絶景','Views']])}
  ${picker('style','スタイル','Style',[any,['resort','癒し','Relax'],['design','刺激・デザイン','Design'],['luxury','ご褒美','Treat'],['solo','ひとり旅評価5','Solo rating 5']])}
@@ -25,7 +25,7 @@ window.JewelExplore=({all,by,photo,esc,F,href,track,root,page,Q,drops,notice,fil
  ${picker('cur','通貨','Currency',M.currencies.map(x=>[x,x]))}</div>
  <div class="jc-line"><button type="button" data-days="3">${t('短期 3日','Short · 3d')}</button><button type="button" data-days="10">${t('長期 10日','Long · 10d')}</button><button class="precious">${t('条件で比較','Compare')}</button></div></form>
  ${info}<div id="sim-list" aria-live="polite"></div>${official}`;
- if(sim)main.querySelector('.page-body').before(p);else $('#directory-form').before(p);
+ if(sim)main.querySelector('.page-body').before(p);else ($('#choose-assist')||$('#directory-form').parentElement).append(p);
  const f=p.querySelector('form');f.elements.month.value=month;f.elements.cur.value=M.selected();
  if(!sim)f.elements.air.value='mild';
  f.onsubmit=e=>{e.preventDefault();run()};
@@ -47,7 +47,7 @@ window.JewelExplore=({all,by,photo,esc,F,href,track,root,page,Q,drops,notice,fil
   const tags={city:['街歩き','City walks'],history:['歴史','History'],design:['デザイン','Design'],romance:['ロマンス','Romance'],views:['絶景','Scenery'],beach:['海辺','Beaches'],nature:['自然','Nature'],resort:['リゾート','Resorts'],luxury:['ご褒美旅','Luxury']};
   const box=document.createElement('details'),icon=window.jewelIcon;
   box.className='jc jc-panel';box.id='dream';box.dataset.noTranslate='';
-  box.innerHTML=`<summary>${icon('dream')} The Dream Atelier · ${t('気分で探す','Explore by feeling')}</summary>
+  box.innerHTML=`<summary>${icon('dream')} The Dream Atelier · ${t('旅の気分から探す','Explore by feeling')}</summary>
    <h2>${t('次の旅で、どんな気持ちになりたい？','How do you want to feel?')}</h2>
    <div class="gem-grid">${feelings.map(([name,j,e,k,,c],i)=>`<button data-feeling="${i}" aria-pressed="false"><i class="cab ${c}">${icon(k)}</i><strong>${name}</strong><small>${t(j,e)}</small></button>`).join('')}</div>
    <form><details><summary>${t('月・日数・予算で絞る（任意）','Refine by month, days or budget')}</summary><div class="jc-grid">
@@ -96,11 +96,11 @@ window.JewelExplore=({all,by,photo,esc,F,href,track,root,page,Q,drops,notice,fil
   more.onclick=()=>{offset+=3;draw();result.scrollIntoView()};
   $('#dream-match').onclick=()=>{for(const key of ['month','days','budget','cur'])if(form.elements[key].value)f.elements[key].value=form.elements[key].value;p.open=true;p.scrollIntoView()};
   function route(){
-   if(location.hash==='#dream'){box.open=true;requestAnimationFrame(()=>box.scrollIntoView())}
-   if(location.hash==='#match'){p.open=true;p.scrollIntoView()}
+   if(location.hash==='#dream'){if($('#choose-assist'))$('#choose-assist').open=true;box.open=true;requestAnimationFrame(()=>box.scrollIntoView())}
+   if(location.hash==='#match'){if($('#choose-assist'))$('#choose-assist').open=true;p.open=true;p.scrollIntoView()}
   }
   const prev=history.state?.dream;
-  if(feelings[prev?.selected]){for(const [key,value] of Object.entries(prev.v)){if(key==='exclude')form.elements.exclude.checked=true;else if(form.elements[key])form.elements[key].value=value}offset=prev.offset;box.open=true;choose(prev.selected)}
+  if(feelings[prev?.selected]){for(const [key,value] of Object.entries(prev.v)){if(key==='exclude')form.elements.exclude.checked=true;else if(form.elements[key])form.elements[key].value=value}offset=prev.offset;if($('#choose-assist'))$('#choose-assist').open=true;box.open=true;choose(prev.selected)}
   addEventListener('hashchange',route);route()
  }
 
@@ -116,7 +116,7 @@ window.JewelExplore=({all,by,photo,esc,F,href,track,root,page,Q,drops,notice,fil
   $('#sim-list').innerHTML=`<p>${data.length} ${t('件 · 現地予算順','results · lowest cost first')}${sim?'':t(' · 危険情報未登録・レベル2以上を除外',' · excludes missing advisories and levels 2+')}</p><small>${t('日額の対象','Daily cost coverage')} ${sample.length}/${all.length} · ${t('欠損・対象外','Unavailable')} ${(100-sample.length/all.length*100).toFixed(1)}% · ${sources[0]}–${sources.at(-1)}<br>${t('気候は収録代表地点の参考値。観測期間は未登録。','Reference locations only. Climate observation period unavailable.')}</small><div class="jc-grid">${data.slice(0,6).map(row).join('')||t('予算や条件を変更してください','Try a different budget or filter.')}</div>${data.length>6?'<button id="sim-more">'+t('もっと見る','Show more')+'</button>':''}`;
   let n=6;if($('#sim-more'))$('#sim-more').onclick=e=>{p.querySelector('#sim-list .jc-grid').insertAdjacentHTML('beforeend',data.slice(n,n+=12).map(row).join(''));e.target.hidden=n>=data.length}
  }
- if(!sim&&location.hash==='#match'){p.open=true;requestAnimationFrame(()=>p.scrollIntoView())}
+ if(!sim&&location.hash==='#match'){if($('#choose-assist'))$('#choose-assist').open=true;p.open=true;requestAnimationFrame(()=>p.scrollIntoView())}
  if(sim||p.open)run();else p.ontoggle=()=>{if(p.open&&!$('#sim-list').children.length)run()};
  if(sim){
   const both=all.filter(d=>local(d)&&d.visited&&d.ratings?.overall>0),score=d=>d.ratings.overall/M.budgetAmount(d.budget)*10000;
@@ -143,9 +143,9 @@ window.JewelExplore=({all,by,photo,esc,F,href,track,root,page,Q,drops,notice,fil
  }
  }
  if(page==='destinations'){
- const tray=document.createElement('div');tray.className='jc';$('#destination-grid').before(tray);
- function draw(){const ids=[read('torami-compare')].flat().filter(id=>by(id));tray.innerHTML=ids.length?`<div class="jc-line"><a class="jc-btn precious" href="compare.html">${t('比較','Compare')} ${ids.length}/4</a>${ids.map((id,i)=>`<button data-remove="${i}">${esc(name(by(id)))} ×</button>`).join('')}</div>`:''}
- tray.onclick=e=>{if(e.target.hasAttribute('data-remove')){const a=read('torami-compare');a.splice(+e.target.dataset.remove,1);if(store('torami-compare',a)){draw();filterDirectory()}}};draw();
+ const tray=document.createElement('div');tray.className='jc directory-compare';$('#destination-grid').before(tray);
+ function draw(){const ids=[read('torami-compare')].flat().filter(id=>by(id));tray.innerHTML=ids.length?`<div class="jc-line"><span>${t('比較に追加済み','In comparison')}</span>${ids.map((id,i)=>`<button data-remove="${i}">${esc(name(by(id)))} ×</button>`).join('')}</div>`:''}
+ tray.onclick=e=>{if(e.target.hasAttribute('data-remove')){const a=read('torami-compare');a.splice(+e.target.dataset.remove,1);if(store('torami-compare',a)){draw();filterDirectory();document.querySelector('.list-meta [data-compare-link]').textContent=t('旅先を比較','Compare places')+` · ${a.length} / 4 →`}}};draw();
  document.addEventListener('click',e=>{if(e.target.closest('[data-compare-add]'))draw()});
  $('.directory-details').insertAdjacentHTML('beforeend',`<label>${t('現地日額上限','Max daily cost')} · JPY<input id="jc-limit" min="0" type="number"></label>`);
  $('#jc-limit').oninput=()=>filterDirectory();

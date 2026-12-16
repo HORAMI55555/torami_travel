@@ -59,14 +59,14 @@ window.TORAMI_BOUTIQUE = function ({t, esc, track}) {
       const fullName = 'The Jewel ' + name;
       const img = `<img ${home?'loading="lazy"':''} decoding="async" src="${art}product-${id}.webp" alt="${esc(t(ja+'の表紙',fullName+' cover'))}" width="316" height="308">`;
       const illustration = available ? `<a class="bt-art" href="${plannerLink}" aria-label="${esc(fullName)}">${img}</a>` : `<div class="bt-art">${img}</div>`;
-      const state = available ? action(t('詳しく見る','View details'),plannerLink) : '<button type="button" class="bt-action" disabled>Coming Soon</button>';
+      const state = available ? action(t('無料見本を試す','Try the free sample'),previewLink)+`<a class="text-link bt-details" href="${plannerLink}">${t('手帳の仕様を見る','Planner details')} ↗</a>` : '<button type="button" class="bt-action" disabled>Coming Soon</button>';
       return `<article class="bt-product" data-product="${available?'travel-planner':id}">${illustration}<div class="bt-product-copy"><h3><span class="bt-series">The Jewel </span>${name}</h3>${lang==='ja'?`<p class="bt-sub">${ja}</p>`:''}${home?'':`<p class="bt-benefit">${benefits[index]}</p>`}${state}${home?'':`<button type="button" data-wish="${id}" aria-pressed="false">♡ Wishlist</button>`}</div></article>`;
     });
     return `<div class="bt-products">${cards.join('')}</div>`;
   }
   const shelf = () => `<section class="bt-shell bt-home"><div class="bt-sectiontitle"><a class="bt-kicker" href="boutique.html">TORAMI BOUTIQUE</a><h2>The Signature Collection</h2></div>${collection(true)}</section>`;
   const previewCTA = () => `<section class="bt-personal-cta"><div><small>${t('あなたの名前と宝石色で','Your name, your jewel tone')}</small><h2>Personalize Your Planner</h2></div>${action(t('無料プレビュー','Free preview'),previewLink)}</section>`;
-  const extras=()=>`<div class="bt-wishes"><span role="status"></span></div>
+  const extras=()=>`<div class="bt-wishes"><span role="status"></span><small>${t('Wishlistはこのブラウザに保存されます。','Your wishlist is saved in this browser.')}</small></div>
     <section class="bt-personal-cta"><div><small>${t('無料の記念搭乗券 · My Trip','Free souvenir ticket · My Trip')}</small><h2>Travel Keepsakes</h2><p>The Jewel Boarding Pass</p></div>${action(t('搭乗券を作る','Create a pass'),'my-trip.html?lang='+lang+'#boarding-pass')}</section>
     ${previewCTA()}
     <section class="bt-how"><h2>How it works</h2><ol>${[t('手帳を選ぶ','Choose a planner'),t('名前と色を選ぶ','Customise name and colour'),t('見本を印刷・PDF保存','Print or save the sample as PDF'),t('旅の計画に使う','Plan your trip')].map((step,i)=>`<li><small>0${i+1}</small>${step}</li>`).join('')}</ol>

@@ -94,9 +94,9 @@
     const place=places().find(d=>d.id===item.countryId);
     const photo=item.photo;
     const realPhoto=photo && /^assets\/img\/[\w./-]+$/.test(photo.src) && !photo.src.includes('..');
-    const caption=realPhoto ? text(photo.credit,L) || loc('レビュー写真','Review photo') : country(item.countryId,L)+' · '+loc('旅先イメージ／TORAMI 国別表紙','Destination illustration · TORAMI atlas');
+    const caption=realPhoto ? text(photo.credit,L) || loc('レビュー写真','Review photo') : country(item.countryId,L)+' · '+loc('旅先のイメージ（施設・体験の写真ではありません）','Destination illustration · not a photo of this stay or experience');
     const art=realPhoto ? context.imageAttrs(photo.src) : compactCovers.has(item.countryId)?`src="assets/launch/places/${esc(item.countryId)}.webp"`:place?.image&&context.imageAttrs?context.imageAttrs('assets/img/'+place.image.replace(/^assets\/img\//,'')):'';
-    return `<article class="rg-card" id="review-${esc(item.id)}" data-review-card="${esc(item.id)}">${art?`<figure class="review-scenery"><img ${art} loading="lazy" alt=""><figcaption>${esc(caption)}</figcaption></figure>` : ''}
+    return `<article class="rg-card" id="review-${esc(item.id)}" data-review-card="${esc(item.id)}">${art?`<figure class="review-scenery ${realPhoto?'':'destination-illustration'}"><img ${art} loading="lazy" alt=""><figcaption>${esc(caption)}</figcaption></figure>` : ''}
       <header><div><small>${esc(kindText(item.kind,L))} · ${esc(country(item.countryId,L))}${city?' / '+esc(city):''}</small><h3>${rank!==null?`<span class="rg-rank" aria-label="${loc('順位','Rank')} ${rank}">${rank}</span>`:''}${esc(title)}</h3></div>
       <button type="button" data-rg-save="${esc(item.id)}" aria-label="${esc(label+' · '+title)}" aria-pressed="${saved}" title="${esc(label)}"><svg width="19" height="21" viewBox="0 0 20 23" aria-hidden="true"><path d="M10 19 3.5 12C-3 4 5-1 10 5c5-6 13-1 6.5 7Z" stroke="currentColor" fill="${saved?'currentColor':'none'}" stroke-width="1.7" stroke-linejoin="round"/></svg></button></header>
       <div class="rg-meta">${mark===null?loc('宿泊記録 · 未評価','Stay record · Unrated'):`<span>${loc('本人評価','Personal rating')} · ${esc(metricName)} <b>◇ ${mark.toFixed(1)} / 5</b></span>`}${tag?`<small>${esc(tag)}</small>`:''}</div>

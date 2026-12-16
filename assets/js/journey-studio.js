@@ -228,6 +228,7 @@ window.JourneyStudio=({t,esc,all,by,href,state,save,track,fav,drops,dropUrl,citi
    }
   }
 
+  if(!plans.length&&!by(place)){box.remove();return}
   const fromTicket=wallet.find(r=>String(r.id)===from);
   box.innerHTML=`<h2>Journey Studio</h2>${by(place)?`<div class="jc-tile">${esc(name(by(place)))}${sel('addplan',t('追加先','Add to'),[['',t('新規','New')],...planOptions])}${btn('add',t('旅行に追加','Add to trip'),'precious')}</div>`:''}
   <div class="jc-grid">${plans.map((r,i)=>`<article class="jc-tile"><small>${tripState(r)} · ${esc(r.start)} – ${esc(r.end)}</small><h4>${esc(r.title)}</h4>${esc(name(by(r.country)))} · ${t('準備','Packed')} ${prep(r)}<br>${btn('select:'+i,t('開く','Open'),r===p?'precious':'')}</article>`).join('')}</div>`;

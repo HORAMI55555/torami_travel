@@ -22,7 +22,7 @@ window.ToramiWorld = ({all,by,href,photo,imageAttrs,esc,heart,F,drops,dropUrl,tr
   try{sessionStorage.setItem('torami-world-language',JSON.stringify({...history.state.world,until:Date.now()+5000,lang:t('en','ja'),path:location.pathname,y:scrollY}))}catch{}
  },true);
  const options=moods.map(m=>`<button data-mood="${m.id}" aria-pressed="false">${m.label}</button>`).join('');
- section.innerHTML=sectionTitle('Discover the World',t('気分から出会う、次の旅','Find a place for your mood'))+`<div class="wf-controls"><button id="wf-shuffle" class="jewel-action">↻　${t('新しい旅に出会う','Shuffle destinations')}</button><a class="jewel-action" href="discover.html#daily-jewel">Daily Jewel ↗</a></div><div class="wf-tags">${options}</div><div class="wf-status jc"><label>${t("条件","Match")}<select id="wf-logic"><option value="all">${t("すべてに一致","All")}</option><option value="any">${t("いずれかに一致","Any")}</option></select></label><span role="status"></span><button id="wf-clear">${t('条件を解除','Clear filters')}</button></div><div class="wf-grid"></div><button id="wf-prev" class="jewel-action">${t('前の旅先','Previous places')}</button><button id="wf-more"  class="jewel-action">${t('もっと見る','Show more')} ＋</button>`;
+ section.innerHTML=sectionTitle('Discover the World',t('気分を選ぶか、シャッフルで偶然の出会いを。','Filter by mood or shuffle for a surprise.'))+`<div class="wf-controls"><button id="wf-shuffle" class="jewel-action">↻　${t('新しい旅に出会う','Shuffle destinations')}</button><a class="jewel-action" href="discover.html#daily-jewel">Daily Jewel ↗</a></div><div class="wf-tags">${options}</div><div class="wf-status jc"><label>${t("条件","Match")}<select id="wf-logic"><option value="all">${t("すべてに一致","All")}</option><option value="any">${t("いずれかに一致","Any")}</option></select></label><span role="status"></span><button id="wf-clear">${t('条件を解除','Clear filters')}</button></div><div class="wf-grid"></div><button id="wf-prev" class="jewel-action">${t('前の旅先','Previous places')}</button><button id="wf-more"  class="jewel-action">${t('もっと見る','Show more')} ＋</button>`;
  anchor.after(section);
  const $=s=>section.querySelector(s),grid=$('.wf-grid');
  const groups={country:[],city:[],album:[],photo:[],review:[],drop:[]};
@@ -46,7 +46,7 @@ window.ToramiWorld = ({all,by,href,photo,imageAttrs,esc,heart,F,drops,dropUrl,tr
  for(const drop of drops.values()){
   if(drop.kind)continue;
   const d=all.find(a=>drop.test(a)&&a.code===drop.preferred)||all.find(drop.test);
-  if(d)add('drop',drop.id,d,t(drop.ja,drop.en),'Travel Drops',dropUrl(drop));
+  if(d)add('drop',drop.id,d,t(drop.ja,drop.en),t('編集部の特集','Editorial collection'),dropUrl(drop));
  }
  function order(){
   let n=seed;
